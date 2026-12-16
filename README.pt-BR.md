@@ -1,0 +1,126 @@
+# Pix Mesh — rede mesh híbrida de contingência para pagamentos
+
+*English: [README.md](README.md)*
+
+**O que acontece com um país que paga pelo celular quando a rede cai?**
+Este projeto estuda um modo degradado planejado para pagamentos
+instantâneos: envelopes de pagamento assinados, carregados de salto em
+salto por uma malha de terminais POS, smartphones voluntários e gateways
+LoRa até alcançarem conectividade — e, em isolamento total, microvalores
+offline pré-financiados, com risco limitado e liquidação diferida.
+
+> **Estado honesto:** isto é um estudo aberto de desenho mais uma
+> emulação determinística em Python. Sem dinheiro real, sem hardware,
+> sem criptografia de produção, sem vínculo ou endosso do Banco Central
+> do Brasil (BCB) ou de qualquer órgão público. "Pix" é o sistema de
+> pagamentos instantâneos criado e operado pelo BCB; o nome é usado aqui
+> apenas de forma descritiva, para identificar o sistema cuja
+> continuidade se estuda. Nenhum logotipo oficial é usado.
+
+## Por quê
+
+O Pix virou infraestrutura essencial do Brasil. Números publicados pelo
+BCB em novembro de 2026: **154 milhões de usuários pessoas físicas
+(cerca de 89% da população adulta)**, 14 milhões de empresas ativas, mais
+de 1 bilhão de chaves cadastradas e, em 2025, **quase 80 bilhões de
+transações movimentando mais de R$ 35 trilhões**. No segundo semestre de
+2025, o Pix respondeu por **54,7% de todas as transações de pagamento**
+do país, enquanto o dinheiro em espécie recuou para cerca de **12% do
+valor das compras presenciais** — a menor participação da América
+Latina. A mediana do Pix de pessoa para empresa em 2025 foi de **R$ 25**.
+
+Esse sucesso concentra risco. Indisponibilidades parciais foram
+confirmadas pelo BCB em novembro e dezembro de 2026, ataques a empresas
+e instituições ligadas ao ecossistema Pix foram noticiados em 2025–2026,
+e relatórios setoriais apontam crescimento de cerca de 89% ano a ano
+nos ataques habilitados por IA contra serviços financeiros. Enquanto
+isso, o substituto offline não está em produção: o Pix offline por
+aproximação anunciado pelo BCB (novembro de 2026) não tem data, norma
+nem limites públicos, e só dispensa a conexão de quem paga; o piloto de
+varejo do Drex foi desligado em novembro de 2025 e redirecionado para
+infraestrutura institucional.
+
+Fontes: BCB, "Pix celebra 6 anos…" (16/11/2026) e Relatório de Gestão
+do Pix / Estatísticas de Pagamentos de Varejo (2025–2026),
+https://www.bcb.gov.br; Global Payments Report 2026 (participação do
+dinheiro em espécie); relatórios setoriais de ameaças financeiras
+2025–2026 (ataques com IA, DDoS, ransomware); notícias públicas sobre
+as indisponibilidades parciais de 2026. Uma nota técnica desenvolvendo
+esta proposta foi enviada ao BCB e à ABIN em dezembro de 2026; este
+repositório é o companheiro executável dela.
+
+## Os três modos
+
+- **Modo A — transporte mesh (risco de contraparte zero).** A ordem de
+  pagamento, assinada pelo dispositivo do pagador e criptografada de
+  ponta a ponta, salta POS→POS, POS→smartphone, smartphone→smartphone
+  ou via LoRa até um gateway com conectividade, e liquida normalmente.
+  Quem retransmite é cego: não lê, não altera, não aprova. Sem caminho,
+  o envelope expira e **nada é debitado**.
+- **Modo B — microvalor offline pré-financiado (isolamento total).** O
+  pagamento só é aceito contra valor carregado com internet em elemento
+  seguro e decrementado atomicamente — dinheiro vivo digital, nunca
+  promessa contra saldo de conta. Tetos de estudo: R$ 50 por transação,
+  R$ 200 por pagador/dia, R$ 2.000 por lojista/dia, validade de 4 horas,
+  liquidação diferida e registro de auditoria encadeado por hash.
+- **Modo C — prioridade para essenciais.** Em desastre ou ataque
+  prolongado, só categorias essenciais e mensagens curtas de
+  coordenação circulam, com tetos menores e fila de prioridade rígida.
+
+Desenho completo, formato do envelope, regras de retransmissão, conta
+de capacidade do LoRa e modelo de ameaças: [SPEC.md](SPEC.md) (em
+inglês). Números medidos da emulação: [RESULTS.md](RESULTS.md).
+
+## Limites honestos
+
+- **LoRa é ponte estreita**, não rede de cidade: em longo alcance, um
+  envelope de 256 bytes leva ~7 s de ar; mesmo em curto alcance e com
+  ciclo de trabalho assumido de 1%, um canal escoa ~96 envelopes/hora.
+  Carrega o essencial priorizado, não o volume normal.
+- **Se o núcleo de liquidação cair, a mesh não liquida.** Ela enfileira
+  com integridade enquanto o Modo B sustenta microvalores.
+- **Só emulação:** assinaturas HMAC substituem chaves de elemento
+  seguro; nenhuma propagação de rádio, terminal comercial ou
+  comportamento de sistema operacional móvel é medido. Gasto duplo entre
+  lojistas por aparelho clonado é limitado pelos tetos e detectado na
+  liquidação, não eliminado offline.
+- **A parte difícil é regulação:** alocação de risco, comunicação ao
+  consumidor, certificação de terminais e regras de espectro são
+  decisões de política pública que este código não toma.
+
+## Como rodar
+
+Python 3.10+, somente biblioteca padrão.
+
+```bash
+python3 demo.py                      # cenários + números medidos
+python3 -m unittest discover -s tests -v
+```
+
+## Estrutura
+
+```
+pix_mesh/envelope.py   envelope assinado (emulação HMAC, rotulada)
+pix_mesh/wallet.py     carteira pré-financiada do Modo B + aceitação
+pix_mesh/network.py    emulação da malha do Modo A (com semente fixa)
+pix_mesh/lora.py       aritmética de capacidade do LoRa
+demo.py                cenários executáveis
+tests/                 suíte unittest
+SPEC.md  RESULTS.md    desenho + números medidos
+```
+
+## Projetos irmãos
+
+ResilientMesh (transporte mesh de emergência), Farol (posicionamento
+terrestre resiliente e tempo confiável sem GNSS), CronoHash (registros
+auditáveis assinados e ancorados por hash). O Pix Mesh é separado e
+específico de pagamentos: o ResilientMesh transporta, o Farol ancora o
+tempo, o CronoHash prova o que foi aceito no isolamento.
+
+## Contribua
+
+Ideias, críticas e números melhores são bem-vindos — especialmente de
+quem opera infraestrutura de pagamentos, redes de rádio ou elementos
+seguros. Abra uma issue com o cenário que você acha que quebra o
+desenho; revisão adversarial é o objetivo. Por ScorpionCodeBr. Licença
+MIT.
