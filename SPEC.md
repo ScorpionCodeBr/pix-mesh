@@ -1,7 +1,8 @@
-# Pix Mesh — Specification (draft v0.1, emulation)
+# Pix Mesh — Specification (draft v0.1, concept)
 
-Status: **draft for study**. This document specifies a contingency design
-and the emulation in this repository. Nothing here is production payment
+Status: **draft for study**. This document postulates a contingency
+concept. It is a design statement, not an implementation: this
+repository contains no code. Nothing here is production payment
 infrastructure, and nothing here is affiliated with or endorsed by the
 Banco Central do Brasil (BCB) or any public agency. "Pix" names the
 instant-payment system created and operated by the BCB; this project uses
@@ -52,9 +53,7 @@ Production requirements: asymmetric signatures verifiable offline against
 the institution's public key, certificate chain, dated revocation lists,
 binary encoding with a ~256-byte budget, end-to-end encryption of the
 payload to the receiving institution, metadata minimization, rotating
-temporary identifiers. **This repository emulates signatures with
-HMAC-SHA256 (stdlib) and carries plaintext fields; that models protocol
-rules, not production cryptography or privacy.**
+temporary identifiers.
 
 ## 3. Relay rules (Mode A)
 
@@ -62,8 +61,7 @@ rules, not production cryptography or privacy.**
    to read payer, payee, or amount.
 2. **Signed-only forwarding.** A relay forwards only envelopes carrying a
    valid institution signature. Unsigned junk dies at the first relay —
-   this, plus dedup, is the primary flood defence (measured in
-   RESULTS.md).
+   this, plus dedup, is the primary flood defence.
 3. **Deduplication.** Each node forwards a given `envelope_id` at most
    once.
 4. **Expiry.** Envelopes past `expires_at` are dropped, never settled.
@@ -98,7 +96,7 @@ rules, not production cryptography or privacy.**
    trusting either party's word.
 6. **Risk allocation** (guarantee fund / participant loss-sharing,
    consumer communication that offline acceptance is conditional) is a
-   regulatory design question, out of scope for this emulation.
+   regulatory design question, out of scope for this concept.
 
 ## 5. LoRa bridge capacity (honest math)
 
@@ -144,9 +142,9 @@ below rural range; no radio propagation is measured here.
 - **CronoHash** — signed, hash-anchored auditable records. Mode B
   acceptance logs follow the same pattern for deferred settlement.
 
-## 8. What this emulation does not prove
+## 8. What this concept does not prove
 
 Real radio propagation, commercial POS behaviour, secure-element tamper
 resistance, mobile-OS background relay viability, regulatory acceptance,
-or economic viability. Those are post-emulation limits, labelled as such
-in RESULTS.md.
+or economic viability. Those remain open questions for whoever
+builds and regulates it, labelled as such.

@@ -9,9 +9,9 @@ salto por uma malha de terminais POS, smartphones voluntários e gateways
 LoRa até alcançarem conectividade — e, em isolamento total, microvalores
 offline pré-financiados, com risco limitado e liquidação diferida.
 
-> **Estado honesto:** isto é um estudo aberto de desenho mais uma
-> emulação determinística em Python. Sem dinheiro real, sem hardware,
-> sem criptografia de produção, sem vínculo ou endosso do Banco Central
+> **Estado honesto:** isto é um estudo aberto de conceito — um desenho
+> postulado, não uma implementação. Sem código, sem dinheiro real, sem
+> hardware, sem vínculo ou endosso do Banco Central
 > do Brasil (BCB) ou de qualquer órgão público. "Pix" é o sistema de
 > pagamentos instantâneos criado e operado pelo BCB; o nome é usado aqui
 > apenas de forma descritiva, para identificar o sistema cuja
@@ -69,7 +69,7 @@ repositório é o companheiro executável dela.
 
 Desenho completo, formato do envelope, regras de retransmissão, conta
 de capacidade do LoRa e modelo de ameaças: [SPEC.md](SPEC.md) (em
-inglês). Números medidos da emulação: [RESULTS.md](RESULTS.md).
+inglês).
 
 ## Limites honestos
 
@@ -79,35 +79,13 @@ inglês). Números medidos da emulação: [RESULTS.md](RESULTS.md).
   Carrega o essencial priorizado, não o volume normal.
 - **Se o núcleo de liquidação cair, a mesh não liquida.** Ela enfileira
   com integridade enquanto o Modo B sustenta microvalores.
-- **Só emulação:** assinaturas HMAC substituem chaves de elemento
-  seguro; nenhuma propagação de rádio, terminal comercial ou
-  comportamento de sistema operacional móvel é medido. Gasto duplo entre
-  lojistas por aparelho clonado é limitado pelos tetos e detectado na
-  liquidação, não eliminado offline.
+- **Só conceito:** nenhuma propagação de rádio, terminal comercial ou
+  comportamento de sistema operacional móvel é medido aqui. Gasto duplo
+  entre lojistas por aparelho clonado seria limitado pelos tetos e
+  detectado na liquidação, não eliminado offline.
 - **A parte difícil é regulação:** alocação de risco, comunicação ao
   consumidor, certificação de terminais e regras de espectro são
-  decisões de política pública que este código não toma.
-
-## Como rodar
-
-Python 3.10+, somente biblioteca padrão.
-
-```bash
-python3 demo.py                      # cenários + números medidos
-python3 -m unittest discover -s tests -v
-```
-
-## Estrutura
-
-```
-pix_mesh/envelope.py   envelope assinado (emulação HMAC, rotulada)
-pix_mesh/wallet.py     carteira pré-financiada do Modo B + aceitação
-pix_mesh/network.py    emulação da malha do Modo A (com semente fixa)
-pix_mesh/lora.py       aritmética de capacidade do LoRa
-demo.py                cenários executáveis
-tests/                 suíte unittest
-SPEC.md  RESULTS.md    desenho + números medidos
-```
+  decisões de política pública do regulador, não deste conceito.
 
 ## Projetos irmãos
 

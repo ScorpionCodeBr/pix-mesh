@@ -9,9 +9,9 @@ POS terminals, volunteer smartphones and LoRa gateways until they reach
 connectivity — and, in total isolation, pre-funded offline microvalues
 with bounded risk and deferred settlement.
 
-> **Honest status:** this is an open design study plus a deterministic
-> Python emulation. No real money, no hardware, no production
-> cryptography, no affiliation with or endorsement by the Banco Central
+> **Honest status:** this is an open concept study — a postulated design,
+> not an implementation. No code, no real money, no hardware, no
+> affiliation with or endorsement by the Banco Central
 > do Brasil (BCB) or any public agency. "Pix" is the instant-payment
 > system created and operated by the BCB; the name is used here only
 > descriptively, to identify the system whose continuity is studied.
@@ -44,7 +44,7 @@ Global Payments Report 2026 (cash share); financial-threat sector
 reports 2025–2026 (AI-enabled attacks, DDoS, ransomware); public news
 on 2026 partial-unavailability episodes. A technical note developing
 this proposal was sent to the BCB and to Brazil's intelligence agency
-(ABIN) in December 2026; this repository is the runnable companion.
+(ABIN) in December 2026; this repository is the public statement of the concept.
 
 ## The three modes
 
@@ -65,8 +65,7 @@ this proposal was sent to the BCB and to Brazil's intelligence agency
   smaller caps and strict priority.
 
 Full design, envelope format, relay rules, LoRa capacity math and
-threat model: [SPEC.md](SPEC.md). Measured emulation numbers:
-[RESULTS.md](RESULTS.md).
+threat model: [SPEC.md](SPEC.md).
 
 ## Honest limits
 
@@ -76,34 +75,13 @@ threat model: [SPEC.md](SPEC.md). Measured emulation numbers:
   carries prioritized essentials, not normal volume.
 - **If the settlement core is down, the mesh cannot settle.** It queues
   with integrity while Mode B carries microvalues.
-- **Emulation only:** HMAC signatures stand in for secure-element keys;
-  no radio propagation, commercial terminal, or mobile-OS behaviour is
-  measured. Cross-merchant double-spend by a cloned device is bounded
-  by caps and detected at settlement, not eliminated offline.
+- **Concept only:** no radio propagation, commercial terminal, or
+  mobile-OS behaviour is measured here. Cross-merchant double-spend by
+  a cloned device would be bounded by caps and detected at settlement,
+  not eliminated offline.
 - **Regulation is the hard part:** risk allocation, consumer
   communication, terminal certification and spectrum rules are policy
-  decisions this code cannot make.
-
-## Run it
-
-Python 3.10+, standard library only.
-
-```bash
-python3 demo.py                      # scenarios + measured numbers
-python3 -m unittest discover -s tests -v
-```
-
-## Layout
-
-```
-pix_mesh/envelope.py   signed envelope (HMAC emulation, labelled)
-pix_mesh/wallet.py     Mode B pre-funded wallet + merchant acceptance
-pix_mesh/network.py    Mode A mesh flooding emulation (seeded)
-pix_mesh/lora.py       LoRa capacity arithmetic
-demo.py                runnable scenarios
-tests/                 unittest suite
-SPEC.md  RESULTS.md    design + measured numbers
-```
+  decisions for the regulator, not for this concept.
 
 ## Sibling projects
 
