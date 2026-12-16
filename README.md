@@ -112,12 +112,37 @@ common lesson is that resilience is designed locally, around each
 country's rail, currency, geography and institutions — which is exactly
 the adaptation this concept invites.
 
+The need is sharpest where war is imminent or already under way and
+the communications under payments can be attacked systematically, not
+just fail. Ukraine is the proof: denial-of-service attacks on banks
+preceded and accompanied the 2022 invasion, missile campaigns then hit
+the electricity system the payment network runs on, and continuity had
+to be engineered under fire — backup cloud systems, a 24/7 electronic
+payment system, and a nationwide network of bank branches retrofitted
+with alternative power, satellite links, secure cash and offline
+transaction capacity so people could keep paying through blackouts.
+Taiwan's financial-resilience debate makes the same point before the
+fact: a dual-offline digital currency is discussed precisely so
+payments survive cyberattack and financial war. In northern Europe,
+repeated damage to undersea power and telecommunications cables in the
+Baltic since 2023-2024, satellite-navigation interference and sabotage
+cases have pushed Finland, Sweden and their neighbours to treat
+payment continuity as civil preparedness, not a banking convenience.
+For such countries the adaptation is not optional polish: mesh
+transport that needs no single link, pre-funded offline value with
+bounded loss, and essentials priority are a degraded mode planned in
+peacetime, because in wartime there is no time to invent it.
+
 Sources for this section: Government of India / NPCI figures for UPI
 FY2025-26; Pay.UK Faster Payments statistics 2025; European Central
 Bank instant-payments reporting, H2 2025; Sveriges Riksbank payments
 and offline-card contingency material, 2025-2026; Central Bank of The
 Bahamas Sand Dollar material; Bank of Ghana eCedi pilot reporting;
-European Central Bank digital-euro preparation material.
+European Central Bank digital-euro preparation material; National Bank
+of Ukraine wartime continuity and Power Banking reporting, 2022-2025;
+Taiwan financial-resilience and dual-offline CBDC debate, 2022-2026;
+Finnish and Baltic hybrid-threat and undersea-cable reporting,
+2023-2026.
 
 ## Sibling projects
 

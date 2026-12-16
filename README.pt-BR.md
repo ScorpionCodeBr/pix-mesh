@@ -119,6 +119,29 @@ lição comum é que resiliência se desenha localmente, em torno do
 trilho, da moeda, da geografia e das instituições de cada país — que é
 exatamente a adaptação que este conceito convida a fazer.
 
+A necessidade é maior onde a guerra é iminente ou já está em curso e as
+comunicações sob os pagamentos podem ser atacadas sistematicamente,
+não apenas falhar. A Ucrânia é a prova: ataques de negação de serviço a
+bancos precederam e acompanharam a invasão de 2022, campanhas de
+mísseis atingiram depois o sistema elétrico sobre o qual a rede de
+pagamentos roda, e a continuidade teve de ser engenheirada sob fogo —
+sistemas de reserva em nuvem, sistema eletrônico de pagamentos 24/7 e
+uma rede nacional de agências adaptadas com energia alternativa,
+enlaces por satélite, dinheiro vivo seguro e capacidade de transação
+offline, para as pessoas continuarem pagando durante os apagões. O
+debate de resiliência financeira de Taiwan faz o mesmo ponto antes do
+fato: uma moeda digital com pagamento duplamente offline é discutida
+justamente para os pagamentos sobreviverem a ciberataque e guerra
+financeira. No norte da Europa, danos repetidos a cabos submarinos de
+energia e telecomunicações no Báltico desde 2023-2024, interferência
+em navegação por satélite e casos de sabotagem levaram Finlândia,
+Suécia e vizinhos a tratar a continuidade de pagamentos como
+preparação civil, não conveniência bancária. Para esses países, a
+adaptação não é polimento opcional: transporte mesh que não depende de
+um único enlace, valor offline pré-financiado com perda limitada e
+prioridade para essenciais são um modo degradado planejado em tempo de
+paz, porque em guerra não há tempo de inventá-lo.
+
 Fontes desta seção: números do Governo da Índia/NPCI para o UPI no ano
 fiscal 2025-26; estatísticas do Faster Payments (Pay.UK) de 2025;
 relatórios do Banco Central Europeu sobre pagamentos instantâneos no
@@ -126,7 +149,11 @@ segundo semestre de 2025; material do Sveriges Riksbank sobre
 pagamentos e contingência offline com cartão, 2025-2026; material do
 Banco Central das Bahamas sobre o Sand Dollar; relatórios do piloto
 eCedi do Banco de Gana; material de preparação do euro digital do
-Banco Central Europeu.
+Banco Central Europeu; relatórios do Banco Nacional da Ucrânia sobre
+continuidade em guerra e Power Banking, 2022-2025; debate taiwanês de
+resiliência financeira e CBDC duplamente offline, 2022-2026; relatórios
+finlandeses e bálticos sobre ameaças híbridas e cabos submarinos,
+2023-2026.
 
 ## Projetos irmãos
 

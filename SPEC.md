@@ -153,6 +153,17 @@ pattern: blind mesh transport to normal settlement, pre-funded offline
 microvalue with bounded loss, and essentials priority under prolonged
 failure.
 
+Countries facing imminent or ongoing war are the primary adaptation
+case: where payment communications may be attacked systematically —
+denial-of-service against banks, strikes on the power system, severed
+undersea cables, navigation interference — the degraded mode must be
+planned, capped, exercised and legally allocated in peacetime. Ukraine
+engineered payment continuity under invasion and blackouts, Taiwan
+debates dual-offline money against financial war, and northern-European
+states now treat payment continuity as civil preparedness after Baltic
+cable damage. The concept's three modes map directly onto that need:
+no single link to cut, bounded offline value, essentials first.
+
 ## 8. What this concept does not prove
 
 Real radio propagation, commercial POS behaviour, secure-element tamper
