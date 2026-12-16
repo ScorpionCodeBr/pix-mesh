@@ -87,6 +87,19 @@ inglês).
   consumidor, certificação de terminais e regras de espectro são
   decisões de política pública do regulador, não deste conceito.
 
+## Adaptável a qualquer país
+
+Nada neste conceito é específico do Brasil, exceto os números. Qualquer
+país cujos pagamentos dependam de um único sistema instantâneo e de
+conectividade pode adaptar o desenho à sua realidade: seu próprio
+núcleo de liquidação, moeda, tetos, faixas de rádio e regras de
+espectro, parque de terminais, idiomas e regulador. Os três modos —
+transporte mesh até a liquidação normal, microvalor offline
+pré-financiado e prioridade para essenciais — são um padrão, não um
+produto. Pegue o conceito, renomeie, ajuste os limites à sua transação
+mediana e encaixe nas suas instituições. Essa adaptação é bem-vinda e
+não precisa de permissão.
+
 ## Projetos irmãos
 
 ResilientMesh (transporte mesh de emergência), Farol (posicionamento

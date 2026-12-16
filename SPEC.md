@@ -142,6 +142,17 @@ below rural range; no radio propagation is measured here.
 - **CronoHash** — signed, hash-anchored auditable records. Mode B
   acceptance logs follow the same pattern for deferred settlement.
 
+## 7.1 Adaptation to other countries
+
+The design is jurisdiction-neutral. A country adapting it substitutes
+its own settlement core, currency and caps (sized to its median retail
+transaction), radio bands and spectrum rules (LoRa frequency plans
+differ by region), terminal certification, consumer-protection and
+risk-allocation rules, and language. What transfers unchanged is the
+pattern: blind mesh transport to normal settlement, pre-funded offline
+microvalue with bounded loss, and essentials priority under prolonged
+failure.
+
 ## 8. What this concept does not prove
 
 Real radio propagation, commercial POS behaviour, secure-element tamper

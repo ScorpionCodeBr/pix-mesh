@@ -83,6 +83,18 @@ threat model: [SPEC.md](SPEC.md).
   communication, terminal certification and spectrum rules are policy
   decisions for the regulator, not for this concept.
 
+## Adaptable to any country
+
+Nothing in this concept is Brazil-specific except the numbers. Any
+country whose payments depend on a single instant system and on
+connectivity can adapt the design to its own reality: its own
+settlement core, currency, caps, radio bands and spectrum rules,
+terminal fleet, languages and regulator. The three modes — mesh
+transport to normal settlement, pre-funded offline microvalue, and
+essentials priority — are a pattern, not a product. Take the concept,
+rename it, resize the limits to your median transaction, and fit it to
+your institutions. That adaptation is welcome and needs no permission.
+
 ## Sibling projects
 
 ResilientMesh (emergency mesh transport), Farol (resilient terrestrial
