@@ -112,9 +112,12 @@ common lesson is that resilience is designed locally, around each
 country's rail, currency, geography and institutions — which is exactly
 the adaptation this concept invites.
 
-The need is sharpest where war is imminent or already under way and
-the communications under payments can be attacked systematically, not
-just fail. Ukraine is the proof: denial-of-service attacks on banks
+The core issue is **resilience in hybrid war**. The need is sharpest
+where war is imminent or already under way and the communications
+under payments can be attacked systematically, not just fail —
+cyberattack, sabotage, cable cuts, navigation interference and
+strikes on power, below or alongside open war, aimed at making daily
+life stop working. Ukraine is the proof: denial-of-service attacks on banks
 preceded and accompanied the 2022 invasion, missile campaigns then hit
 the electricity system the payment network runs on, and continuity had
 to be engineered under fire — backup cloud systems, a 24/7 electronic

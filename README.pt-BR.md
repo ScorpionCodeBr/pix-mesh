@@ -119,9 +119,12 @@ lição comum é que resiliência se desenha localmente, em torno do
 trilho, da moeda, da geografia e das instituições de cada país — que é
 exatamente a adaptação que este conceito convida a fazer.
 
-A necessidade é maior onde a guerra é iminente ou já está em curso e as
-comunicações sob os pagamentos podem ser atacadas sistematicamente,
-não apenas falhar. A Ucrânia é a prova: ataques de negação de serviço a
+A questão central é **resiliência em guerra híbrida**. A necessidade é
+maior onde a guerra é iminente ou já está em curso e as comunicações
+sob os pagamentos podem ser atacadas sistematicamente, não apenas
+falhar — ciberataque, sabotagem, corte de cabos, interferência em
+navegação e ataques à energia, abaixo da guerra aberta ou junto dela,
+para fazer a vida diária parar de funcionar. A Ucrânia é a prova: ataques de negação de serviço a
 bancos precederam e acompanharam a invasão de 2022, campanhas de
 mísseis atingiram depois o sistema elétrico sobre o qual a rede de
 pagamentos roda, e a continuidade teve de ser engenheirada sob fogo —

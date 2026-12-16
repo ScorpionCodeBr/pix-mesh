@@ -153,8 +153,8 @@ pattern: blind mesh transport to normal settlement, pre-funded offline
 microvalue with bounded loss, and essentials priority under prolonged
 failure.
 
-Countries facing imminent or ongoing war are the primary adaptation
-case: where payment communications may be attacked systematically —
+Resilience in hybrid war is the core issue. Countries facing imminent
+or ongoing war are the primary adaptation case: where payment communications may be attacked systematically —
 denial-of-service against banks, strikes on the power system, severed
 undersea cables, navigation interference — the degraded mode must be
 planned, capped, exercised and legally allocated in peacetime. Ukraine
