@@ -95,6 +95,30 @@ essentials priority — are a pattern, not a product. Take the concept,
 rename it, resize the limits to your median transaction, and fit it to
 your institutions. That adaptation is welcome and needs no permission.
 
+This is not a hypothetical pattern. Dependence on one instant rail is
+already the norm elsewhere: India's UPI processed about 241.6 billion
+payments in FY2025-26, Thailand's PromptPay and the United Kingdom's
+Faster Payments carry national retail volume, and instant credit
+transfers reached about 25% of euro-area retail credit transfers in
+late 2025. Offline fallbacks are likewise being built country by
+country, each fitted to local reality: Sweden enabled offline chip-card
+payment for essential goods during disruptions of up to seven days from
+July 2026 and legislated cash acceptance at staffed grocery and
+pharmacy tills; the Bahamas' Sand Dollar allows a pre-set value to be
+spent while island connectivity is down, reconciling later; Ghana
+piloted offline stored-value payments on cards and terminals; and the
+planned digital euro includes an offline, cash-like modality. The
+common lesson is that resilience is designed locally, around each
+country's rail, currency, geography and institutions — which is exactly
+the adaptation this concept invites.
+
+Sources for this section: Government of India / NPCI figures for UPI
+FY2025-26; Pay.UK Faster Payments statistics 2025; European Central
+Bank instant-payments reporting, H2 2025; Sveriges Riksbank payments
+and offline-card contingency material, 2025-2026; Central Bank of The
+Bahamas Sand Dollar material; Bank of Ghana eCedi pilot reporting;
+European Central Bank digital-euro preparation material.
+
 ## Sibling projects
 
 ResilientMesh (emergency mesh transport), Farol (resilient terrestrial

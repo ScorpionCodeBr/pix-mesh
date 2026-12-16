@@ -100,6 +100,34 @@ produto. Pegue o conceito, renomeie, ajuste os limites à sua transação
 mediana e encaixe nas suas instituições. Essa adaptação é bem-vinda e
 não precisa de permissão.
 
+Isso não é um padrão hipotético. A dependência de um único trilho
+instantâneo já é a norma em outros lugares: o UPI da Índia processou
+cerca de 241,6 bilhões de pagamentos no ano fiscal 2025-26, o PromptPay
+da Tailândia e o Faster Payments do Reino Unido carregam o volume de
+varejo nacional, e as transferências instantâneas chegaram a cerca de
+25% das transferências de crédito de varejo da área do euro no fim de
+2025. As reservas offline também estão sendo construídas país a país,
+cada uma ajustada à realidade local: a Suécia habilitou, desde julho de
+2026, pagamento offline com cartão de chip para bens essenciais durante
+interrupções de até sete dias e legislou a aceitação de dinheiro vivo
+em caixas com atendente de mercados e farmácias; o Sand Dollar das
+Bahamas permite gastar um valor pré-definido enquanto a conectividade
+da ilha está fora, reconciliando depois; Gana pilotou pagamentos
+offline de valor armazenado em cartões e terminais; e o euro digital
+planejado inclui modalidade offline, semelhante ao dinheiro vivo. A
+lição comum é que resiliência se desenha localmente, em torno do
+trilho, da moeda, da geografia e das instituições de cada país — que é
+exatamente a adaptação que este conceito convida a fazer.
+
+Fontes desta seção: números do Governo da Índia/NPCI para o UPI no ano
+fiscal 2025-26; estatísticas do Faster Payments (Pay.UK) de 2025;
+relatórios do Banco Central Europeu sobre pagamentos instantâneos no
+segundo semestre de 2025; material do Sveriges Riksbank sobre
+pagamentos e contingência offline com cartão, 2025-2026; material do
+Banco Central das Bahamas sobre o Sand Dollar; relatórios do piloto
+eCedi do Banco de Gana; material de preparação do euro digital do
+Banco Central Europeu.
+
 ## Projetos irmãos
 
 ResilientMesh (transporte mesh de emergência), Farol (posicionamento
