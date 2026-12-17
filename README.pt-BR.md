@@ -11,235 +11,267 @@ offline pré-financiados, com risco limitado e liquidação diferida.
 
 > **Estado honesto:** isto é um estudo aberto de conceito — um desenho
 > postulado, não uma implementação. Sem código, sem dinheiro real, sem
-> hardware, sem vínculo ou endosso do Banco Central
-> do Brasil (BCB) ou de qualquer órgão público. "Pix" é o sistema de
-> pagamentos instantâneos criado e operado pelo BCB; o nome é usado aqui
-> apenas de forma descritiva, para identificar o sistema cuja
-> continuidade se estuda. Nenhum logotipo oficial é usado.
+> hardware, sem vínculo ou endosso do Banco Central do Brasil (BCB) ou
+> de qualquer órgão público. "Pix" é o sistema de pagamentos
+> instantâneos criado e operado pelo BCB; o nome é usado aqui apenas de
+> forma descritiva, para identificar o sistema cuja continuidade se
+> estuda. Nenhum logotipo oficial é usado. Nada aqui declara estado da arte.
 
 ## Por quê
 
-O Pix virou infraestrutura essencial do Brasil. Números publicados pelo
-BCB em novembro de 2026: **154 milhões de usuários pessoas físicas
-(cerca de 89% da população adulta)**, 14 milhões de empresas ativas, mais
-de 1 bilhão de chaves cadastradas e, em 2025, **quase 80 bilhões de
-transações movimentando mais de R$ 35 trilhões**. No segundo semestre de
-2025, o Pix respondeu por **54,7% de todas as transações de pagamento**
-do país, enquanto o dinheiro em espécie recuou para cerca de **12% do
-valor das compras presenciais** — a menor participação da América
-Latina. A mediana do Pix de pessoa para empresa em 2025 foi de **R$ 25**.
+O Pix virou infraestrutura essencial do Brasil. Em **outubro de 2026**
+eram **154 milhões de usuários pessoas físicas (cerca de 89% da
+população adulta)**, 14 milhões de empresas ativas e mais de 1 bilhão de
+chaves cadastradas (nota do BCB de 16/11/2026, via reprodução secundária:
+https://www.ipe.jor.br/noticia/18613/economia/pix-celebra-6-anos-como-motor-de-inclusao-e-eficiencia-financeira-em-todo-o-brasil.html).
+Em 2025 foram quase 80 bilhões de transações, movimentando mais de
+R$ 35 trilhões, e a mediana do Pix de pessoa para empresa foi de
+**R$ 25** (média de cerca de R$ 115; 76% até R$ 60) — relatório de gestão
+do Pix do BCB:
+https://www.bcb.gov.br/content/estabilidadefinanceira/pix/relatorio_de_gestao_pix/relatorio_gestao_pix_2026.pdf .
+No segundo semestre de 2025, o Pix foi **54,7% das transações de
+pagamento de varejo acompanhadas pelo BCB** (o dinheiro em espécie não
+está nesse denominador; fonte secundária:
+https://www.celcoin.com.br/news/pix-segue-como-principal-instrumento-de-pagamento/),
+enquanto uma estimativa comercial modelada coloca o dinheiro em espécie
+em cerca de **12% do valor das compras presenciais em 2025, a menor
+participação entre os mercados latino-americanos cobertos**
+(https://www.bnamericas.com/en/features/latin-americas-digital-payments-ecosystem-us335bn-in-opportunity-by-2030).
 
-Esse sucesso concentra risco. Indisponibilidades parciais foram
-confirmadas pelo BCB em novembro e dezembro de 2026, ataques a empresas
-e instituições ligadas ao ecossistema Pix foram noticiados em 2025–2026.
-Enquanto
-isso, o substituto offline não está em produção: o Pix offline por
-aproximação anunciado pelo BCB (novembro de 2026) não tem data, norma
-nem limites públicos, e só dispensa a conexão de quem paga; o piloto de
-varejo do Drex foi desligado em novembro de 2025 e redirecionado para
-infraestrutura institucional.
+Esse sucesso concentra risco, e o substituto offline não está em
+produção: o Pix por aproximação sem internet anunciado pelo BCB
+(novembro de 2026) não tem data, regra nem limites públicos; as
+reportagens descrevem uma direção de pagador offline, não um desenho
+publicado. A plataforma do Drex baseada em blockchain foi descontinuada
+em novembro de 2025 e o trabalho foi redirecionado para infraestrutura
+institucional e de garantia de crédito (reportagem secundária:
+https://destaquedigital.com/pix-e-drex/). Versões anteriores citavam
+episódios de indisponibilidade parcial e ataques sem URLs datadas; a
+v0.5 não repete afirmações que não consegue fundamentar.
 
-Fontes: BCB, "Pix celebra 6 anos…" (16/11/2026) e Relatório de Gestão
-do Pix / Estatísticas de Pagamentos de Varejo (2025–2026),
-https://www.bcb.gov.br; Global Payments Report 2026 (participação do
-dinheiro em espécie); relatórios setoriais de ameaças financeiras
-2025–2026 (ataques com IA, DDoS, ransomware); notícias públicas sobre
-as indisponibilidades parciais de 2026. Uma nota técnica desenvolvendo
-esta proposta foi enviada ao BCB e à ABIN em dezembro de 2026; este
-repositório é a declaração pública do conceito — sem código.
+Uma nota técnica desenvolvendo esta proposta foi enviada ao BCB e à
+Agência Brasileira de Inteligência (ABIN) em dezembro de 2026, como
+declaração do autor. Nenhuma resposta é insinuada, aguardada ou
+necessária para este conceito (SPEC §26). Este repositório é a
+declaração pública do conceito.
 
 ## Os três modos
 
-- **Modo A — transporte mesh.** Risco de contraparte zero só se a
-  mercadoria for liberada na confirmação da liquidação; liberar na
+- **Modo A — transporte em malha.** Risco de contraparte zero apenas se
+  a mercadoria for liberada na confirmação da liquidação; liberar na
   aceitação é risco precificado do comerciante, rotulado no terminal
-  (SPEC §11). A ordem de
-  pagamento, assinada pelo dispositivo do pagador e criptografada de
-  ponta a ponta, salta POS→POS, POS→smartphone, smartphone→smartphone
-  ou via LoRa até um gateway com conectividade, e liquida normalmente.
-  Quem retransmite não lê valor, pagador nem recebedor, não altera e não aprova; mas vê onde e quando o pagamento entrou na malha (SPEC §19.7). Se o
-  envelope nunca chegar à liquidação a tempo, nada é debitado — mas a
-  ausência local de confirmação significa estado **desconhecido, não
-  não liquidado** (SPEC §3.7): a liquidação pode ter ocorrido e o ACK
-  se perdido, e a reconciliação pelo id do envelope, com liquidação
-  no máximo uma vez, resolve.
+  (SPEC §11). O pagador assina a instrução, o terminal que aceita a
+  verifica em claro no caixa, sela para a instituição do pagador e
+  assina por fora — um **envelope de 334 bytes**. Ele salta POS→POS,
+  POS→smartphone, smartphone→smartphone ou via LoRa até um gateway com
+  conectividade, roteado por gradiente assinado e orçamento de cópias,
+  nunca por inundação (§19.11), e então liquida normalmente. Relés não
+  leem valor, pagador nem recebedor, não alteram e não aprovam; veem um
+  identificador estável de terminal e onde e quando o pagamento entrou
+  na malha (§19.7). Sem confirmação local, o estado é **desconhecido,
+  não "não liquidado"** (§3.7); a idempotência da liquidação é por
+  credencial e contador, de modo que desconhecido nunca vira débito
+  em dobro.
 - **Modo B — microvalor offline pré-financiado (isolamento total).** O
-  pagamento só é aceito contra valor carregado com internet e gasto sob
-  regra imposta pelo hardware — applet de cartão/SIM que decrementa
-  atomicamente, ou chaves de uso único onde o celular as comprova
-  (SPEC §20; o cofre comum do celular assina, não roda uma bolsa). Nunca
-  promessa contra saldo de conta. Valores de estudo (SPEC §10, §15.4):
-  R$ 50 por transação, bolsa com teto de R$ 200 e meta padrão de recarga
-  automática de R$ 100, limite offline cumulativo que só zera online,
-  limites de comerciante por categoria, liquidação diferida e registro
-  de auditoria encadeado por hash.
-- **Modo C — prioridade para essenciais.** Em desastre ou ataque
-  prolongado, só categorias essenciais e mensagens curtas de
-  coordenação circulam, com tetos menores e fila de prioridade rígida.
+  pagamento só é aceito contra valor carregado enquanto havia internet e
+  gasto sob regra imposta por hardware — um applet em cartão/SIM que
+  decrementa atomicamente (claim de 139 bytes) ou chaves de hardware de
+  uso único onde o celular as comprova (241 bytes; SPEC §20 — o cofre de
+  chaves comum do celular assina, não roda uma bolsa). Nunca uma promessa
+  contra saldo em conta. Valores de estudo (§10, §15.4): R$ 50 por
+  transação, bolsa limitada a R$ 200 com alvo padrão de recarga
+  automática de R$ 100, limite offline acumulado que só zera online,
+  liquidação diferida com ordem de perda escrita (§11), registro de
+  auditoria encadeado por hash.
+- **Modo C — essenciais, especificado (§27).** Em desastre ou ataque
+  prolongado, racionam-se transporte e garantia para pontos de venda
+  essenciais certificados — um único bit de elegibilidade, sem código de
+  categoria, sem registro do que foi comprado — mais mensagens curtas e
+  codificadas de coordenação e diretivas assinadas. Não são limites
+  menores por transação: bytes não dependem do valor, e cortar a cesta
+  pela metade não corta pela metade uma bolsa clonada.
 
-Desenho completo, formato do envelope, regras de retransmissão, conta
-de capacidade do LoRa e modelo de ameaças: [SPEC.md](SPEC.md) (em
-inglês).
+Desenho completo: [SPEC.md](SPEC.md).
 
 ## Limites honestos
 
-- **O cartão simples vence na maioria dos cenários** (SPEC §22): cartão
-  de chip offline no crédito do emissor, dinheiro em espécie e pontos
-  reforçados devem ser construídos primeiro. A mesh é a camada
-  incremental para conectividade salpicada, precificada como seguro, e
-  num ano normal provavelmente não se paga em valor de varejo resgatado.
-- **LoRa é ponte estreita**, não rede de cidade: envelope de 276 bytes
-  (orçamento de 288), SF11/SF12 inutilizáveis a 125 kHz sob o limite
-  brasileiro de 400 ms por frequência, cerca de 1.900 idas e voltas por
-  hora por área de gateway SF7 no piso — nunca uma capital
-  (SPEC §5, §18.1, §19.6).
-- **Se o núcleo de liquidação cair, a mesh não liquida.** Ela enfileira
-  com integridade enquanto o Modo B sustenta microvalores.
-- **Só conceito:** nenhuma propagação de rádio, terminal comercial ou
-  comportamento de sistema operacional móvel é medido aqui. Gasto duplo
-  entre lojistas por aparelho clonado seria limitado pelos tetos e
-  detectado na liquidação, não eliminado offline.
-- **A parte difícil é regulação:** alocação de risco, comunicação ao
+- **Os cartões simples vencem a maioria dos cenários** (SPEC §22), e são
+  dois. A autorização diferida dinamarquesa — o terminal guarda, o
+  emissor decide depois, todos os cartões já emitidos e carteiras móveis
+  baseadas em cartão funcionam, sem teto acumulado no chip — deve ser
+  ligada primeiro onde os terminais permitirem, com dinheiro em espécie
+  e pontos reforçados; os limites locais do chip (Suécia, Estônia)
+  convergem pela reemissão natural. A malha é a camada incremental para
+  conectividade salpicada, precificada como seguro, e num ano normal
+  provavelmente não se paga em valor de varejo resgatado.
+- **LoRa é uma ponte estreita**, não uma rede de cidade: envelope de 334
+  bytes e confirmação de 145 bytes, SF11/SF12 inutilizáveis a 125 kHz sob
+  o limite brasileiro de 400 ms por salto, SF10 fora do transporte do
+  Modo A. Capacidade líquida por área de 8 canais a 5% de ocupação útil
+  (hipótese, não medido): **cerca de 1.268 idas e voltas por hora em SF7
+  e 266 em SF9** — uma área SF9 não fecha um bairro com margem, uma
+  cidade de 500 mil precisa de 11 áreas SF7, e uma capital não fecha.
+  Oito canais só se defendem como sistema híbrido, não como salto de
+  frequência puro; a certificação decide a densidade espectral de
+  potência (§5, §19.6).
+- **Latência é por topologia, não por esperança.** Um backbone fixo
+  alimentado responde dentro do tempo do caixa; celulares em segundo
+  plano a 10–15 saltos muitas vezes não. O backbone fixo é, portanto,
+  requisito onde o Modo A é reivindicado, e a §15 o precifica.
+- **Se o núcleo de liquidação cair, a malha não liquida.** Ela enfileira
+  com integridade enquanto o Modo B carrega microvalores. Uma bolsa fica
+  vazia na terceira semana de um episódio longo; além de limites e
+  armazenamento, a resposta é dinheiro em espécie, pontos reforçados,
+  racionamento e restauração.
+- **Só conceito:** nenhuma propagação de rádio, ocupação, terminal
+  comercial ou comportamento de sistema operacional móvel é medido aqui.
+  Gasto duplo entre comerciantes por aparelho clonado é limitado e
+  detectado, não eliminado offline. O resíduo sistêmico não tem dono até
+  a legislação atribuí-lo (§11.1).
+- **A regulação é a parte difícil:** alocação de risco, comunicação ao
   consumidor, certificação de terminais e regras de espectro são
-  decisões de política pública do regulador, não deste conceito.
+  decisões de política, não deste conceito. Nada disso é trava do
+  conceito em si (§26).
 
 ## Adaptável a qualquer país
 
 Nada neste conceito é específico do Brasil, exceto os números. Qualquer
 país cujos pagamentos dependam de um único sistema instantâneo e de
-conectividade pode adaptar o desenho à sua realidade: seu próprio
-núcleo de liquidação, moeda, tetos, faixas de rádio e regras de
-espectro, parque de terminais, idiomas e regulador. Os três modos —
-transporte mesh até a liquidação normal, microvalor offline
-pré-financiado e prioridade para essenciais — são um padrão, não um
-produto. Pegue o conceito, renomeie, ajuste os limites à sua transação
-mediana e encaixe nas suas instituições. Essa adaptação é bem-vinda e
-não precisa de permissão.
+conectividade pode adaptar o desenho à própria realidade: seu núcleo de
+liquidação, moeda, limites, faixas de rádio e regras de espectro, frota
+de terminais, idiomas e regulador. Os três modos são um padrão, não um
+produto. Pegue o conceito, renomeie, redimensione os limites para a sua
+transação mediana e ajuste às suas instituições. Essa adaptação é
+bem-vinda e não precisa de permissão.
 
-Isso não é um padrão hipotético. A dependência de um único trilho
-instantâneo já é a norma em outros lugares: o UPI da Índia processou
-cerca de 241,6 bilhões de pagamentos no ano fiscal 2025-26, o PromptPay
-da Tailândia e o Faster Payments do Reino Unido carregam o volume de
-varejo nacional, e as transferências instantâneas chegaram a cerca de
-25% das transferências de crédito de varejo da área do euro no fim de
-2025. As reservas offline também estão sendo construídas país a país,
-cada uma ajustada à realidade local: a Suécia habilitou, desde julho de
-2026, pagamento offline com cartão de chip para bens essenciais durante
-interrupções de até sete dias e legislou a aceitação de dinheiro vivo
-em caixas com atendente de mercados e farmácias; o Sand Dollar das
-Bahamas permite gastar um valor pré-definido enquanto a conectividade
-da ilha está fora, reconciliando depois; Gana pilotou pagamentos
-offline de valor armazenado em cartões e terminais; e o euro digital
-planejado inclui modalidade offline, semelhante ao dinheiro vivo. A
-lição comum é que resiliência se desenha localmente, em torno do
-trilho, da moeda, da geografia e das instituições de cada país — que é
-exatamente a adaptação que este conceito convida a fazer.
+A dependência de um único trilho instantâneo já é a norma em outros
+lugares: o UPI da Índia processou cerca de 241,6 bilhões de pagamentos
+no ano fiscal de 2025-26 (abril a março; números do Ministério das
+Finanças via fonte secundária: https://journalisttoday.com/stories/upi-fy2026-scale),
+o PromptPay da Tailândia e o Faster Payments do Reino Unido carregam o
+volume nacional de varejo (sem número aqui), e os pagamentos
+instantâneos foram 25% em quantidade e 8% em valor das transferências de
+crédito processadas pelos sistemas de varejo da área do euro no segundo
+semestre de 2025 (BCE, fonte primária:
+http://www.ecb.europa.eu/press/stats/paysec/html/ecb.pis2025h2~23986fb4a6.en.html).
+Alternativas offline estão sendo construídas país a país: a Suécia
+habilitou pagamento offline local com cartão de chip para bens
+essenciais, cartão físico mais PIN, em interrupções de até sete dias a
+partir de 1º de julho de 2026 (Riksbank, fonte primária:
+https://www.riksbank.se/en-gb/press-and-published/notices-and-press-releases/press-releases/2026/offline-card-payments--the-options-are-now-expanding)
+e legislou a aceitação de dinheiro em espécie em caixas com atendente de
+mercados e farmácias, com limites e exceções (detalhe secundário); **a
+Dinamarca escolheu autorização diferida para a sua contingência, de modo
+que cartões já emitidos e carteiras móveis funcionam, com risco do
+comerciante e sem teto acumulado no chip** (SPEC §13); o Sand Dollar das
+Bahamas documenta um valor offline predefinido, sem uso em campo
+evidenciado nas fontes encontradas; Gana pilotou cartões offline, sem
+lançamento encontrado; o euro digital planeja piloto no segundo semestre
+de 2027 e ainda não é lei (BCE, 02/12/2026:
+http://www.ecb.europa.eu/pub/pdf/other/ecb.mepletter261209_Lalucq~43152009db.en.pdf).
+O marco offline da Índia permite UPI Lite de ₹1.000 por transação e
+₹5.000 no total (Banco da Reserva da Índia, fonte primária:
+https://m.rbi.org.in/scripts/RTGS_Notification.aspx?Id=12215).
 
 A questão central é **resiliência em guerra híbrida**. A necessidade é
-maior onde a guerra é iminente ou já está em curso e as comunicações
-sob os pagamentos podem ser atacadas sistematicamente, não apenas
-falhar — ciberataque, sabotagem, corte de cabos, interferência em
-navegação e ataques à energia, abaixo da guerra aberta ou junto dela,
-para fazer a vida diária parar de funcionar. A Ucrânia é a prova: ataques de negação de serviço a
-bancos precederam e acompanharam a invasão de 2022, campanhas de
-mísseis atingiram depois o sistema elétrico sobre o qual a rede de
-pagamentos roda, e a continuidade teve de ser engenheirada sob fogo —
-sistemas de reserva em nuvem, sistema eletrônico de pagamentos 24/7 e
-uma rede nacional de agências adaptadas com energia alternativa,
-enlaces por satélite, dinheiro vivo seguro e capacidade de transação
-offline, para as pessoas continuarem pagando durante os apagões. O
-debate de resiliência financeira de Taiwan faz o mesmo ponto antes do
-fato: uma moeda digital com pagamento duplamente offline é discutida
-justamente para os pagamentos sobreviverem a ciberataque e guerra
-financeira. No norte da Europa, danos repetidos a cabos submarinos de
-energia e telecomunicações no Báltico desde 2023-2024, interferência
-em navegação por satélite e casos de sabotagem levaram Finlândia,
-Suécia e vizinhos a tratar a continuidade de pagamentos como
-preparação civil, não conveniência bancária. Para esses países, a
-adaptação não é polimento opcional: transporte mesh que não depende de
-um único enlace, valor offline pré-financiado com perda limitada e
-prioridade para essenciais são um modo degradado planejado em tempo de
-paz, porque em guerra não há tempo de inventá-lo.
+mais aguda onde a guerra é iminente ou já está em curso e as comunicações
+sob os pagamentos podem ser atacadas sistematicamente — ataque cibernético,
+sabotagem, corte de cabos, interferência de navegação e golpes na energia,
+mirando fazer a vida diária parar. A Ucrânia projetou continuidade sob
+fogo: comunicações de reserva e uma rede nacional de agências com energia
+alternativa e mais dinheiro em espécie, para as pessoas continuarem
+pagando durante apagões (enlaces de reserva e dinheiro em espécie são a
+máquina documentada; a "capacidade de transação offline" de versões
+anteriores não se estabeleceu e foi retirada). Taiwan debate dinheiro
+dual-offline contra guerra financeira, enquanto seu banco central, em
+abril de 2026, não viu necessidade urgente de uma CBDC de varejo (SPEC
+§14, §24). No norte da Europa, danos a cabos e casos de sabotagem levaram
+a continuidade de pagamentos à preparação civil. Para esses países, um
+modo degradado precisa ser planejado em tempo de paz, porque em guerra
+não há tempo de inventá-lo.
 
-Fontes desta seção: números do Governo da Índia/NPCI para o UPI no ano
-fiscal 2025-26; estatísticas do Faster Payments (Pay.UK) de 2025;
-relatórios do Banco Central Europeu sobre pagamentos instantâneos no
-segundo semestre de 2025; material do Sveriges Riksbank sobre
-pagamentos e contingência offline com cartão, 2025-2026; material do
-Banco Central das Bahamas sobre o Sand Dollar; relatórios do piloto
-eCedi do Banco de Gana; material de preparação do euro digital do
-Banco Central Europeu; relatórios do Banco Nacional da Ucrânia sobre
-continuidade em guerra e Power Banking, 2022-2025; debate taiwanês de
-resiliência financeira e CBDC duplamente offline, 2022-2026; relatórios
-finlandeses e bálticos sobre ameaças híbridas e cabos submarinos,
-2023-2026.
+Fontes: relatório de gestão do Pix e nota de 16/11/2026 do BCB (corte de
+usuários de outubro de 2026, reprodução secundária); estatísticas de
+pagamentos de varejo do BCB do segundo semestre de 2025 (transações de
+varejo acompanhadas, dinheiro em espécie fora); um relatório comercial
+global de pagamentos de 2026 (participação modelada do dinheiro em
+espécie, só mercados cobertos); estatísticas de pagamentos do BCE do
+segundo semestre de 2025; números do UPI do Ministério das Finanças da
+Índia de 2025-26; marco offline do Banco da Reserva da Índia; material de
+contingência de Riksbank, Danmarks Nationalbank, Norges Bank e Eesti Pank
+de 2025–2026. Tabela completa, datas e células "não publicado": SPEC
+§13/§24.
 
-## Onde a v0.4 está, com honestidade (SPEC v0.4, dez. 2026)
+## Onde a v0.5 está, com honestidade (SPEC v0.5, 17/12/2026)
 
-A v0.3 dimensionou o problema, precificou (cerca de R$ 1,28 por
-habitante/ano pelo sistema, **cerca de R$ 4,10 no total contando o float
-pré-financiado**, hipótese central), nomeou quem paga e fez as contas de
-interferência, energia e percolação — inclusive derrubando o próprio
-conforto anterior de que 1% dos terminais POS bastaria. A v0.4 fecha os
-itens que a v0.3 declarou abertos e se corrige de novo, com mais força:
+A v0.5 corrige a v0.4 com mais dureza do que a v0.4 corrigiu a v0.3, e as
+capacidades caíram cerca de um terço. Isso é a correção, não uma nota de
+rodapé.
 
-- **A alternativa simples, quantificada (§22) — e ela vence na maior
-  parte da tabela.** Cartão de chip offline no crédito do emissor (o
-  padrão sueco/nórdico: cartão e senha, limites por transação e
-  acumulado, 7 dias de armazenamento no terminal), custeado nos mesmos
-  denominadores, sai por cerca de R$ 0,90 por habitante/ano no cenário
-  central contra cerca de R$ 4,10 da mesh completa com float, carrega
-  mais valor acumulado sem pré-carga, não depende de taxa de participação
-  e vence em isolamento total, queda do núcleo, interferência e meio
-  rural. Dinheiro em espécie vence na falta de energia. A mesh vence uma
-  topologia de forma clara — comerciante sem rede, conectividade
-  salpicada por perto, núcleo de pé — e, condicionalmente, quem só tem
-  celular. A mesh incremental (cerca de R$ 98 milhões/ano no central)
-  provavelmente não se paga num ano normal só com o varejo resgatado; é
-  seguro que um país compra se espera ataque sistemático. **Ordem
-  recomendada: cartões, espécie e pontos reforçados primeiro; cartão
-  pré-pago de inclusão depois; mesh por último, só onde a medição fechar.**
-- **Protocolo campo a campo (§19):** envelope do Modo A com 276 bytes,
-  confirmação com 149, reivindicações do Modo B com 139/241, certificados,
-  fatura, fragmentação com repetição seletiva e verificação do comerciante
-  passo a passo. Correções que só apareceram ao escrever: quem retransmite
-  não consegue verificar offline a assinatura da instituição do pagador,
-  então quem assina por fora é o terminal que aceitou; a malha vê onde e
-  quando o pagamento entrou, então "cego" ganhou qualificação; SF11/SF12 a
-  125 kHz não são utilizáveis sob o limite brasileiro de 400 ms, e as
-  capacidades do LoRa agora incluem fragmentação e confirmações.
-- **Elemento seguro por plataforma (§20):** o cofre comum do celular
-  guarda chave de assinatura, não roda bolsa. Modo B cheio exige applet de
-  cartão/SIM/embutido; celular ganha fichas de uso único onde o hardware as
-  comprova, ou não ganha bolsa. A cobertura real brasileira **não é
-  pública** e nenhum percentual é afirmado — o censo que mediria está
-  especificado, e essa fatia continua aberta.
-- **Rural, acessibilidade, falso comerciante, fraude organizada e falso
-  ponto de saída (§21):** abaixo da densidade de cidade pequena não existe
-  mesh de celulares em nenhuma taxa de participação; o caminho cartão e
-  senha precisa ser completo sem celular; fraude é limitada e atribuível,
-  nunca zero.
-- **Governança dos gateways (§23) e fontes auditáveis (§24),** inclusive a
-  lista do que foi retirado na v0.4 — percentual de NFC sem fonte, limites
-  de saldo citados como limites offline, ciclo de 1% importado de outra
-  região, e mais.
+- **Os dois cartões rivais, precificados (§13, §22).** A autorização local
+  do chip fica em cerca de R$ 0,90 por habitante/ano (hipótese, central);
+  a autorização diferida, em cerca de **R$ 0,81 (hipótese, central)**,
+  mais barata de construir e com teto muito pior, porque nada soma o
+  gasto acumulado; a malha completa, em cerca de R$ 1,39 pelo sistema e
+  **R$ 4,21 no total, contando o dinheiro parado nas bolsas
+  pré-financiadas (hipótese, central)**, depois de reprecificar 11 áreas
+  de gateway por cidade de 500 mil e o backbone fixo. A malha incremental
+  (cerca de R$ 121 milhões/ano, hipótese central) precisa da ordem de
+  100–630 dias-cidade resgatados por ano para igualar o custo só em valor
+  de varejo; é seguro. **Ordem recomendada: primeiro, autorização
+  diferida onde os terminais permitirem, mais dinheiro em espécie e
+  pontos reforçados, com limites locais do chip convergindo pela
+  reemissão natural; segundo, inclusão pré-paga; terceiro, a malha só
+  onde a medição fechar.**
+- **Protocolo corrigido campo a campo (§19):** envelope de 334 bytes (o
+  terminal verifica a instrução assinada pelo pagador em claro e depois
+  sela), confirmação roteável de 145 bytes, identificador estável de
+  terminal com vazamento declarado, fragmentação com manifesto,
+  verificação na instituição com janela de contador, contadores que nunca
+  zeram, tempo atestado pelo terminal para um cartão sem relógio,
+  vinculabilidade corrigida e roteamento por gradiente assinado, estado
+  reverso macio e orçamento de cópias — sem inundação.
+- **Liquidação, Modo C e os objetos ao redor (§11, §27–§29):**
+  contabilidade de bifurcações que nunca toma de volta dinheiro de
+  comerciante de boa-fé, liberação atrasada só para padrões de risco
+  definidos, ordem de perda terminando num resíduo sistêmico atribuído à
+  legislação, encerramento que não mata uma área isolada, pacote de
+  política e fotografia de revogação campo a campo, aparelhos roubados,
+  coação, atestação e a porta de saída.
+- **O diferencial, com o método (§13.1).** Buscando em fontes em inglês e
+  português de bancos centrais, operadores, academia e projetos abertos
+  em 17/12/2026, com famílias de consulta e regras de inclusão
+  declaradas, não encontramos sistema em produção ou pilotado por
+  regulador que retransmita ordens opacas de pagamento de varejo por
+  terminais e celulares de terceiros até a liquidação ao vivo num trilho
+  instantâneo nacional, como modo degradado planejado. O mecanismo existe
+  em relés abertos de criptoativos, demonstrações simuladas de trilho
+  instantâneo, uma publicação defensiva de malha de POS e protótipos de
+  hackathon, todos nomeados na SPEC. Isso é um resultado negativo de busca
+  com método, não uma reivindicação de novidade absoluta, e expira no dia
+  em que uma busca melhor ou um piloto real aparecer.
+- **Cobertura e medição são limites pós-conceito, nunca travas (§26).** A
+  cobertura real brasileira de plataformas e frota não é pública e nenhum
+  percentual é reivindicado; a medição está especificada para não poder
+  ser maquiada, e o conceito planeja pela leitura pessimista de qualquer
+  forma. A ocupação S não é medida, a densidade espectral de potência é
+  fato de certificação, o manifesto de fragmentos não é autenticado e não
+  existe revisão criptográfica independente.
 
-Nada aqui foi medido em campo, o censo de plataformas não rodou, e este
-repositório não afirma o contrário (§26). Desenho completo:
-[SPEC.md](SPEC.md) (em inglês).
+Nada aqui foi medido em campo, e este repositório não afirma o contrário.
+Desenho completo: [SPEC.md](SPEC.md).
 
 ## Projetos irmãos
 
-ResilientMesh (transporte mesh de emergência), Farol (posicionamento
-terrestre resiliente e tempo confiável sem GNSS), CronoHash (registros
-auditáveis assinados e ancorados por hash). O Pix Mesh é separado e
+ResilientMesh (transporte em malha de emergência), Farol (posicionamento
+terrestre resiliente e tempo confiável sem GNSS), CronoHash (registros de
+auditoria assinados e ancorados por hash). O Pix Mesh é separado e
 específico de pagamentos: o ResilientMesh transporta, o Farol ancora o
-tempo, o CronoHash prova o que foi aceito no isolamento.
+tempo, o CronoHash prova o que foi aceito em isolamento.
 
 ## Contribua
 
 Ideias, críticas e números melhores são bem-vindos — especialmente de
 quem opera infraestrutura de pagamentos, redes de rádio ou elementos
-seguros. Abra uma issue com o cenário que você acha que quebra o
-desenho; revisão adversarial é o objetivo. Por ScorpionCodeBr. Licença
-MIT.
+seguros. Abra uma issue com o cenário que você acha que quebra o desenho;
+a revisão adversarial é o ponto. Por ScorpionCodeBr. Licença MIT.

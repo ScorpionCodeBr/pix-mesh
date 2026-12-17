@@ -11,205 +11,230 @@ with bounded risk and deferred settlement.
 
 > **Honest status:** this is an open concept study — a postulated design,
 > not an implementation. No code, no real money, no hardware, no
-> affiliation with or endorsement by the Banco Central
-> do Brasil (BCB) or any public agency. "Pix" is the instant-payment
-> system created and operated by the BCB; the name is used here only
-> descriptively, to identify the system whose continuity is studied.
-> No official logos are used.
+> affiliation with or endorsement by the Banco Central do Brasil (BCB)
+> or any public agency. "Pix" is the instant-payment system created and
+> operated by the BCB; the name is used here only descriptively, to
+> identify the system whose continuity is studied. No official logos
+> are used. Nothing here declares a state of the art.
 
 ## Why
 
-Pix became essential infrastructure in Brazil. Figures published by the
-BCB in November 2026: **154 million individual users (~89% of the adult
-population)**, 14 million active companies, over 1 billion registered
-keys, and in 2025 **almost 80 billion transactions moving over
-R$ 35 trillion**. In the second half of 2025 Pix accounted for **54.7%
-of all payment transactions** in the country, while cash fell to about
-**12% of in-store purchase value** — the lowest share in Latin America.
-The median person-to-business Pix in 2025 was **R$ 25**.
+Pix became essential infrastructure in Brazil. In **October 2026** it had
+**154 million individual users (~89% of the adult population)**, 14
+million active companies and over 1 billion registered keys (BCB note of
+16 Nov 2026, via secondary reproduction:
+https://www.ipe.jor.br/noticia/18613/economia/pix-celebra-6-anos-como-motor-de-inclusao-e-eficiencia-financeira-em-todo-o-brasil.html).
+In 2025 there were almost 80 billion transactions moving over R$ 35
+trillion, and the median person-to-business Pix was **R$ 25** (mean about
+R$ 115; 76% up to R$ 60) — BCB Pix management report:
+https://www.bcb.gov.br/content/estabilidadefinanceira/pix/relatorio_de_gestao_pix/relatorio_gestao_pix_2026.pdf .
+In the second half of 2025 Pix was **54.7% of the retail payment
+transactions tracked by the BCB** (cash is not in that denominator;
+secondary: https://www.celcoin.com.br/news/pix-segue-como-principal-instrumento-de-pagamento/),
+while a commercial modeled estimate puts cash at about **12% of
+point-of-sale value in 2025, the lowest among the Latin American markets
+covered** (https://www.bnamericas.com/en/features/latin-americas-digital-payments-ecosystem-us335bn-in-opportunity-by-2030).
 
-That success concentrates risk. Partial unavailability episodes were
-confirmed by the BCB in November–December 2026, attacks on companies and
-institutions connected to the Pix ecosystem were reported in 2025–2026.
-Meanwhile the offline substitute is not in
+That success concentrates risk, and the offline substitute is not in
 production: the BCB's announced offline proximity Pix (November 2026)
-has no public launch date, rule, or limits, and only waives the payer's
-connection; the Drex retail pilot was shut down in November 2025 and
-redirected to institutional infrastructure.
+has no public date, rule or limits; reporting describes a payer-offline
+direction, not a published design. The Drex blockchain-based platform
+was discontinued in November 2025 and the work redirected to
+institutional/credit-guarantee infrastructure (secondary reporting:
+https://destaquedigital.com/pix-e-drex/). Earlier drafts cited partial
+unavailability and attack episodes without dated URLs; v0.5 does not
+repeat claims it cannot source.
 
-Sources: BCB, "Pix celebra 6 anos…" (16 Nov 2026) and Pix Management
-Report / Retail Payment Statistics (2025–2026), https://www.bcb.gov.br;
-Global Payments Report 2026 (cash share); financial-threat sector
-reports 2025–2026 (AI-enabled attacks, DDoS, ransomware); public news
-on 2026 partial-unavailability episodes. A technical note developing
-this proposal was sent to the BCB and to Brazil's intelligence agency
-(ABIN) in December 2026; this repository is the public statement of the concept.
+A technical note developing this proposal was sent to the BCB and to
+Brazil's intelligence agency (ABIN) in December 2026, as a statement by
+the author. No reply is implied, awaited, or needed for this concept
+(SPEC §26). This repository is the public statement of the concept.
 
 ## The three modes
 
-- **Mode A — mesh transport.** Zero counterparty risk only if goods
-  are released on settlement confirmation; release on acceptance is
-  priced merchant risk, labelled at the terminal (SPEC §11). The payment
-  order, signed by the payer device and encrypted end to end, hops
-  POS→POS, POS→smartphone, smartphone→smartphone, or via LoRa to a
-  gateway with connectivity, then settles normally. Relays cannot read amount, payer or payee, alter, or approve; they do see where and when a payment entered the mesh (SPEC §19.7). If the envelope never reaches
-  settlement in time, nothing is debited — but no acknowledgement
-  locally means state **unknown, not unsettled** (SPEC §3.7):
-  settlement may have happened and the ACK been lost, and
-  reconciliation by envelope id, with at-most-once settlement,
-  resolves it.
+- **Mode A — mesh transport.** Zero counterparty risk only if goods are
+  released on settlement confirmation; release on acceptance is priced
+  merchant risk, labeled at the terminal (SPEC §11). The payer signs the
+  instruction, the accepting terminal verifies it in clear at the till,
+  seals it to the payer's institution and signs the outside — a
+  **334-byte envelope**. It hops POS→POS, POS→smartphone,
+  smartphone→smartphone, or via LoRa to a gateway with connectivity,
+  routed by a signed gradient and a copy budget, never by flooding
+  (§19.11), then settles normally. Relays cannot read amount, payer or
+  payee, alter, or approve; they do see a stable terminal id and where
+  and when a payment entered the mesh (§19.7). No acknowledgment locally
+  means state **unknown, not unsettled** (§3.7); settlement idempotency
+  is by credential and counter, so unknown can never become debited twice.
 - **Mode B — pre-funded offline microvalue (total isolation).** Payment
   is accepted only against value loaded while online and spent under
-  hardware enforcement — a card/SIM applet that decrements atomically, or
-  single-use hardware keys where a phone proves them (SPEC §20; an
-  ordinary phone keystore signs, it does not run a purse). Never a
-  promise against an account balance. Study values (SPEC §10, §15.4):
-  R$ 50/transaction, purse capped at R$ 200 with a R$ 100 default
-  auto-top-up target, cumulative offline allowance reset only online,
-  category-based merchant limits, deferred settlement, hash-chained
-  audit log.
-- **Mode C — essentials priority.** In prolonged disaster or attack,
-  only essential categories and short coordination messages move, with
-  smaller caps and strict priority.
+  hardware enforcement — a card/SIM applet that decrements atomically
+  (139-byte claim), or single-use hardware keys where a phone proves
+  them (241 bytes; SPEC §20 — an ordinary phone keystore signs, it does
+  not run a purse). Never a promise against an account balance. Study
+  values (§10, §15.4): R$ 50/transaction, purse capped at R$ 200 with a
+  R$ 100 default auto-top-up target, cumulative offline allowance reset
+  only online, deferred settlement with a written loss order (§11),
+  hash-chained audit log.
+- **Mode C — essentials, specified (§27).** In prolonged disaster or
+  attack, transport and guarantee are rationed for certified essential
+  outlets — one eligibility bit, no category code, no record of what was
+  bought — plus short coded coordination messages and signed directives.
+  Not smaller transaction caps: bytes do not depend on value, and halving
+  a basket does not halve a cloned purse.
 
-Full design, envelope format, relay rules, LoRa capacity math and
-threat model: [SPEC.md](SPEC.md).
+Full design: [SPEC.md](SPEC.md).
 
 ## Honest limits
 
-- **The simple card wins most scenarios** (SPEC §22): offline chip cards
-  on issuer credit, cash and hardened points should be built first. The
-  mesh is the incremental layer for sprinkled connectivity, priced as
-  insurance, and in a normal year it probably does not pay for itself in
-  rescued retail value.
-- **LoRa is a narrow bridge**, not a city network: 276-byte envelope
-  (288-byte budget), SF11/SF12 unusable at 125 kHz under Brazil's 400 ms
-  dwell, ~1,900 round trips/hour per SF7 gateway area at the low end —
-  never a capital (SPEC §5, §18.1, §19.6).
+- **The simple cards win most scenarios** (SPEC §22), and there are two
+  of them. Denmark's deferred authorization — terminal stores, issuer
+  decides later, all already-issued cards and card-based mobile wallets
+  work, no accumulated chip cap — should be switched on first where
+  terminals allow it, with cash and hardened points; local chip limits
+  (Sweden, Estonia) converge through natural reissue. The mesh is the
+  incremental layer for sprinkled connectivity, priced as insurance, and
+  in a normal year it probably does not pay for itself in rescued retail
+  value.
+- **LoRa is a narrow bridge**, not a city network: 334-byte envelope and
+  145-byte acknowledgment, SF11/SF12 unusable at 125 kHz under Brazil's
+  400 ms dwell, SF10 not Mode A transport at all. Net capacity per
+  8-channel area at 5% useful occupancy (hypothesis, unmeasured):
+  **~1,268 round trips/hour at SF7, ~266 at SF9** — one SF9 area does not
+  close a neighborhood with margin, a 500k city needs 11 SF7 areas, and
+  a capital does not close. Eight channels are defensible only as a
+  hybrid system, not pure frequency hopping; certification decides the
+  power spectral density (§5, §19.6).
+- **Latency is by topology, not by hope.** A powered fixed backbone
+  answers inside a checkout; background phones at 10–15 hops often do
+  not. The fixed backbone is therefore a requirement where Mode A is
+  claimed, and §15 prices it.
 - **If the settlement core is down, the mesh cannot settle.** It queues
-  with integrity while Mode B carries microvalues.
-- **Concept only:** no radio propagation, commercial terminal, or
-  mobile-OS behaviour is measured here. Cross-merchant double-spend by
-  a cloned device would be bounded by caps and detected at settlement,
-  not eliminated offline.
+  with integrity while Mode B carries microvalues. A purse is empty in
+  week three of a long episode; beyond caps and storage the answer is
+  cash, hardened points, rationing and restoration.
+- **Concept only:** no radio propagation, occupancy, commercial terminal
+  or mobile-OS behavior is measured here. Cross-merchant double-spend by
+  a cloned device is bounded and detected, not eliminated offline. The
+  systemic residual has no owner until legislation assigns it (§11.1).
 - **Regulation is the hard part:** risk allocation, consumer
   communication, terminal certification and spectrum rules are policy
-  decisions for the regulator, not for this concept.
+  decisions, not for this concept. None of that is a gate on the concept
+  itself (§26).
 
 ## Adaptable to any country
 
 Nothing in this concept is Brazil-specific except the numbers. Any
 country whose payments depend on a single instant system and on
-connectivity can adapt the design to its own reality: its own
-settlement core, currency, caps, radio bands and spectrum rules,
-terminal fleet, languages and regulator. The three modes — mesh
-transport to normal settlement, pre-funded offline microvalue, and
-essentials priority — are a pattern, not a product. Take the concept,
-rename it, resize the limits to your median transaction, and fit it to
-your institutions. That adaptation is welcome and needs no permission.
+connectivity can adapt the design to its own reality: its own settlement
+core, currency, caps, radio bands and spectrum rules, terminal fleet,
+languages and regulator. The three modes are a pattern, not a product.
+Take the concept, rename it, resize the limits to your median
+transaction, and fit it to your institutions. That adaptation is welcome
+and needs no permission.
 
-This is not a hypothetical pattern. Dependence on one instant rail is
-already the norm elsewhere: India's UPI processed about 241.6 billion
-payments in FY2025-26, Thailand's PromptPay and the United Kingdom's
-Faster Payments carry national retail volume, and instant credit
-transfers reached about 25% of euro-area retail credit transfers in
-late 2025. Offline fallbacks are likewise being built country by
-country, each fitted to local reality: Sweden enabled offline chip-card
-payment for essential goods during disruptions of up to seven days from
-July 2026 and legislated cash acceptance at staffed grocery and
-pharmacy tills; the Bahamas' Sand Dollar allows a pre-set value to be
-spent while island connectivity is down, reconciling later; Ghana
-piloted offline stored-value payments on cards and terminals; and the
-planned digital euro includes an offline, cash-like modality. The
-common lesson is that resilience is designed locally, around each
-country's rail, currency, geography and institutions — which is exactly
-the adaptation this concept invites.
+Dependence on one instant rail is already the norm elsewhere: India's
+UPI processed about 241.6 billion payments in FY2025-26 (fiscal year
+April–March; Ministry of Finance figures via secondary:
+https://journalisttoday.com/stories/upi-fy2026-scale), Thailand's
+PromptPay and the United Kingdom's Faster Payments carry national retail
+volume (unquantified here), and instant payments were 25% by number and
+8% by value of credit transfers processed by euro-area retail payment
+systems in H2 2025 (ECB, primary:
+http://www.ecb.europa.eu/press/stats/paysec/html/ecb.pis2025h2~23986fb4a6.en.html).
+Offline fallbacks are being built country by country: Sweden enabled
+local offline chip-card payment for essential goods, physical card plus
+PIN, during disruptions of up to seven days from 1 July 2026 (Riksbank,
+primary: https://www.riksbank.se/en-gb/press-and-published/notices-and-press-releases/press-releases/2026/offline-card-payments--the-options-are-now-expanding)
+and legislated cash acceptance at staffed grocery and pharmacy tills,
+with caps and exceptions (detail secondary); **Denmark chose deferred
+authorization for its contingency, so already-issued cards and mobile
+wallets work, with merchant risk and no accumulated chip cap** (SPEC
+§13); the Bahamas' Sand Dollar documents a pre-set offline value, without
+evidenced field use in sources found; Ghana piloted offline cards, with
+no launch found; the digital euro plans a pilot in the second half of
+2027 and is not yet law (ECB, 2 Dec 2026:
+http://www.ecb.europa.eu/pub/pdf/other/ecb.mepletter261209_Lalucq~43152009db.en.pdf).
+India's offline framework allows UPI Lite ₹1,000 per transaction and
+₹5,000 in total (Reserve Bank of India, primary:
+https://m.rbi.org.in/scripts/RTGS_Notification.aspx?Id=12215).
 
 The core issue is **resilience in hybrid war**. The need is sharpest
-where war is imminent or already under way and the communications
-under payments can be attacked systematically, not just fail —
-cyberattack, sabotage, cable cuts, navigation interference and
-strikes on power, below or alongside open war, aimed at making daily
-life stop working. Ukraine is the proof: denial-of-service attacks on banks
-preceded and accompanied the 2022 invasion, missile campaigns then hit
-the electricity system the payment network runs on, and continuity had
-to be engineered under fire — backup cloud systems, a 24/7 electronic
-payment system, and a nationwide network of bank branches retrofitted
-with alternative power, satellite links, secure cash and offline
-transaction capacity so people could keep paying through blackouts.
-Taiwan's financial-resilience debate makes the same point before the
-fact: a dual-offline digital currency is discussed precisely so
-payments survive cyberattack and financial war. In northern Europe,
-repeated damage to undersea power and telecommunications cables in the
-Baltic since 2023-2024, satellite-navigation interference and sabotage
-cases have pushed Finland, Sweden and their neighbours to treat
-payment continuity as civil preparedness, not a banking convenience.
-For such countries the adaptation is not optional polish: mesh
-transport that needs no single link, pre-funded offline value with
-bounded loss, and essentials priority are a degraded mode planned in
-peacetime, because in wartime there is no time to invent it.
+where war is imminent or already under way and the communications under
+payments can be attacked systematically — cyberattack, sabotage, cable
+cuts, navigation interference and strikes on power, aimed at making
+daily life stop working. Ukraine engineered continuity under fire:
+backup communications and a nationwide network of bank branches with
+alternative power and enhanced cash so people could keep paying through
+blackouts (backup links and cash are the documented machine; earlier
+drafts' "offline transaction capacity" was not established and is
+withdrawn). Taiwan debates dual-offline money against financial war,
+while its central bank in April 2026 saw no urgent need for a retail
+CBDC (SPEC §14, §24). In northern Europe, cable damage and sabotage
+cases have pushed payment continuity into civil preparedness. For such
+countries a degraded mode must be planned in peacetime, because in
+wartime there is no time to invent it.
 
-Sources for this section: Government of India / NPCI figures for UPI
-FY2025-26; Pay.UK Faster Payments statistics 2025; European Central
-Bank instant-payments reporting, H2 2025; Sveriges Riksbank payments
-and offline-card contingency material, 2025-2026; Central Bank of The
-Bahamas Sand Dollar material; Bank of Ghana eCedi pilot reporting;
-European Central Bank digital-euro preparation material; National Bank
-of Ukraine wartime continuity and Power Banking reporting, 2022-2025;
-Taiwan financial-resilience and dual-offline CBDC debate, 2022-2026;
-Finnish and Baltic hybrid-threat and undersea-cable reporting,
-2023-2026.
+Sources: BCB Pix management report and 16 Nov 2026 note (October 2026
+user cut, secondary reproduction); BCB retail payment statistics H2 2025
+(tracked retail transactions, cash excluded); a commercial global
+payments report 2026 (modeled cash share, covered markets only); ECB
+payments statistics H2 2025; India Ministry of Finance FY2025-26 UPI
+figures; Reserve Bank of India offline framework; Riksbank, Danmarks
+Nationalbank, Norges Bank and Eesti Pank contingency material 2025–2026.
+Full table, dates and "not published" cells: SPEC §13/§24.
 
-## Where v0.4 stands, honestly (SPEC v0.4, Dec 2026)
+## Where v0.5 stands, honestly (SPEC v0.5, 2026-12-17)
 
-v0.3 sized the problem, priced it (~R$ 1.28 per inhabitant/year for the
-system, **~R$ 4.10 all-in once the pre-funded float is counted**, central
-hypothesis), named who pays, and did the jamming, energy and percolation
-arithmetic — including refuting its own earlier comfort that 1% of POS
-terminals would be enough. v0.4 closes the items v0.3 declared open, and
-corrects itself again, harder:
+v0.5 corrects v0.4 harder than v0.4 corrected v0.3, and capacities fell
+by roughly a third. That is the correction, not a footnote.
 
-- **The simpler alternative, quantified (§22) — and it wins most of the
-  table.** Offline chip cards on issuer credit (the Swedish/Nordic
-  pattern: card plus PIN, floor and accumulated limits, 7-day terminal
-  storage), costed on the same denominators, are ~R$ 0.90 per
-  inhabitant/year central against ~R$ 4.10 for the full mesh with float,
-  carry more accumulated value with no preload, need no participation
-  rate, and win total isolation, core failure, jamming and rural rows.
-  Cash wins power failure. The mesh wins one topology outright —
-  merchant offline, connectivity sprinkled nearby, core up — plus
-  phone-only customers conditionally. The incremental mesh (~R$ 98 M/yr
-  central) probably does not pay in a normal year on rescued retail value
-  alone; it is insurance a country buys if it expects systematic attack.
-  **Recommended order: cards, cash and hardened points first; prepaid
-  inclusion card second; mesh third, only where measurement closes it.**
-- **Field-by-field protocol (§19):** 276-byte Mode A envelope, 149-byte
-  acknowledgement, 139/241-byte Mode B claims, certificates, invoice,
-  fragmentation with selective repeat, merchant verification step by
-  step. Corrections found by writing it: relays cannot verify a payer's
-  institution signature offline, so the accepting terminal signs the
-  outside; relays do see where and when a payment entered the mesh, so
-  "blind" is qualified; SF11/SF12 at 125 kHz are not usable under
-  Brazil's 400 ms dwell, and LoRa capacities now include fragmentation
-  and acknowledgements.
-- **Secure elements per platform (§20):** an ordinary phone keystore
-  holds a signing key, it does not run a purse. Full Mode B needs a
-  card/SIM/embedded applet; phones get single-use-key tokens where
-  hardware proves them, or no purse at all. Real Brazilian coverage is
-  **not public** and no percentage is claimed — the census that would
-  measure it is specified, and that slice stays open.
-- **Rural, accessibility, fake merchant, organised fraud, fake egress
-  (§21):** below small-town density there is no phone mesh at any
-  participation rate; the card-plus-PIN path must be complete without a
-  phone; fraud is bounded and attributable, never zero.
-- **Gateway governance (§23) and auditable sources (§24),** including a
-  list of claims withdrawn in v0.4 — an untraced NFC percentage, holding
-  limits quoted as offline limits, a 1% duty cycle imported from another
-  region, and more.
+- **Both card rivals, priced (§13, §22).** Local chip authorization is
+  about R$ 0.90 per inhabitant/year (hypothesis, central); deferred
+  authorization about **R$ 0.81 (hypothesis, central)**, cheaper to build
+  and with a far worse ceiling because nothing tallies accumulated
+  spending; the full mesh about R$ 1.39 for the system and **R$ 4.21
+  all-in once the pre-funded float is counted (hypothesis, central)**,
+  after repricing 11 gateway areas per 500k city and the fixed backbone.
+  The incremental mesh (~R$ 121 M/yr, hypothesis central) needs on the
+  order of 100–630 rescued city-days a year to equal its cost on retail
+  value alone; it is insurance. **Recommended order: first, deferred
+  authorization where terminals allow it plus cash and hardened points,
+  with local chip limits converging through natural reissue; second,
+  prepaid inclusion; third, the mesh only where measurement closes it.**
+- **Protocol corrected field by field (§19):** 334-byte envelope (the
+  terminal verifies the payer-signed instruction in clear, then seals),
+  145-byte routable acknowledgment, stable terminal id with declared
+  leakage, manifest fragmentation, institution verification with a
+  counter window, counters that never reset, terminal-attested time for
+  a card with no clock, linkability corrected, and routing by signed
+  gradient, soft reverse state and copy budget — no flooding.
+- **Settlement, Mode C and the objects around them (§11, §27–§29):** fork
+  accounting that never claws back a good-faith merchant, delayed release
+  only for defined risk patterns, a loss order ending in a systemic
+  residual assigned to legislation, sunset that does not kill an
+  isolated area, policy bundle and revocation snapshot field by field,
+  stolen devices, coercion, attestation and the egress door.
+- **The differential, with its method (§13.1).** Searching English and
+  Portuguese central-bank, operator, academic and open-project sources
+  on 2026-12-17, with stated query families and inclusion rules, we did
+  not find a production or regulator-piloted system relaying opaque
+  retail payment orders through third-party terminals and phones to live
+  settlement on a national instant rail as its planned degraded mode.
+  The mechanism exists in open cryptoasset relays, simulated instant-rail
+  demos, a POS-mesh defensive publication and hackathon prototypes, all
+  named in the SPEC. That is a negative search result with a method, not
+  a claim of absolute novelty, and it expires the day a better search or
+  a real pilot appears.
+- **Coverage and measurement are post-concept limits, never gates
+  (§26).** Real Brazilian platform and fleet coverage is not public and
+  no percentage is claimed; the measurement is specified so it cannot be
+  fudged, and the concept plans on the pessimistic reading either way.
+  Occupancy S is unmeasured, power spectral density is a certification
+  fact, the fragment manifest is unauthenticated, and no independent
+  cryptographic review exists.
 
-Nothing here has been measured in the field, the platform census has not
-run, and this repository does not claim otherwise (§26). Full design:
-[SPEC.md](SPEC.md).
+Nothing here has been measured in the field, and this repository does
+not claim otherwise. Full design: [SPEC.md](SPEC.md).
 
 ## Sibling projects
 
@@ -221,7 +246,7 @@ CronoHash proves what was accepted in isolation.
 
 ## Contribute
 
-Ideas, criticism and better numbers are welcome — especially from
-people who run payment infrastructure, radio networks, or secure
-elements. Open an issue with the scenario you think breaks the design;
-adversarial review is the point. By ScorpionCodeBr. MIT license.
+Ideas, criticism and better numbers are welcome — especially from people
+who run payment infrastructure, radio networks, or secure elements.
+Open an issue with the scenario you think breaks the design; adversarial
+review is the point. By ScorpionCodeBr. MIT license.
