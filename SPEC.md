@@ -1,4 +1,4 @@
-# Pix Mesh — Specification (draft v0.3, concept)
+# Pix Mesh — Specification (draft v0.4, concept)
 
 Status: **draft for study**. This document postulates a contingency
 concept. It is a design statement, not an implementation: this
@@ -18,56 +18,76 @@ planned degraded mode in three tiers:
 - **Mode A — mesh transport.** Signed, end-to-end-encrypted payment
   envelopes hop POS→POS, POS→smartphone, smartphone→smartphone, or via a
   LoRa gateway until reaching connectivity, then settle normally through
-  the existing instant-payment infrastructure (SPI). Relays are blind:
-  they cannot read, alter, or approve a payment. If the envelope never
+  the existing instant-payment infrastructure (SPI). Relays cannot read amount, payer or payee, alter, or approve a payment; they do see where and when it entered the mesh (§19.7). If the envelope never
   reaches settlement in time, nothing is debited — but locally, no
   acknowledgement does not prove that happened: the state is then
   **unknown, not unsettled** (§3.7).
 - **Mode B — pre-funded offline microvalue.** In total isolation, a
   merchant may accept a claim only against value loaded *while online*
-  into the payer device's secure element and decremented atomically at
-  payment time. Never a promise against an account balance. Settlement
-  is deferred until connectivity returns.
+  and spent under a hardware-enforced rule: an atomic decrement inside
+  a card/SIM/embedded-secure-element applet, or a single-use hardware
+  key on a phone that supports limited-use keys (§20 — the ordinary
+  phone keystore holds a signing key, it does **not** run a purse, and
+  v0.3 was wrong to imply otherwise). Never a promise against an
+  account balance. Settlement is deferred until connectivity returns.
 - **Mode C — essentials priority.** In prolonged disaster/attack, only
   essential categories and short coordination messages are carried, with
   smaller caps and strict priority queues.
+
+**Order of construction, revised in v0.4 (§22).** Quantified on the
+same denominators, the simpler rival — offline chip cards on issuer
+credit, the Swedish/Nordic pattern, plus cash and hardened points —
+wins or ties most scenarios and should be built first wherever cards
+and terminals already exist. Pix Mesh is therefore re-scoped as the
+*incremental* layer above that baseline: Mode A where connectivity
+survives in sprinkles, Mode B where pre-funding or a card purse beats
+issuer credit, and nothing where the card already does the job. A
+concept that cannot say when its rival wins is advertising.
 
 Failure classes are distinct: access failure (Mode A), telecom failure
 (Modes A/B/C), and **core failure** — if the central settlement system
 itself is down, the mesh cannot settle; it transports, queues with
 integrity, and Mode B carries microvalues until restoration.
 
+
 ## 2. Envelope format
 
-| Field | Meaning |
-|---|---|
-| `envelope_id` | Unique idempotency identifier (UUID); dedup key everywhere |
-| `payer_id` | Pseudonymous payer-device identifier (rotating in production) |
-| `payee_id` | Merchant/receiver identifier |
-| `amount_cents` | Integer centavos; no floating-point money |
-| `counter` | Monotonic counter of the payer device; never reused |
-| `issued_at`, `expires_at` | Trusted-time timestamps; short validity |
-| `mode` | `A` transport-to-settlement, `B` offline claim |
-| `priority` | `0` essential/emergency, `1` normal |
-| `signature` | Signature by a key provisioned by the payer's institution |
+Field-by-field formats, byte lengths, fragmentation and the merchant's
+verification procedure are specified in §19. Summary, with the exact
+sizes §19 derives (the first draft's 256-byte budget and v0.3's
+approximate sizes are superseded):
 
-Production requirements: asymmetric signatures verifiable offline against
-the institution's public key, certificate chain, dated revocation lists,
-binary encoding (the ~256-byte budget of the first draft does not
-close for every hardware profile; the honest universal budget is 288
-bytes — §10), end-to-end encryption of the payload to the receiving
-institution, metadata minimization, rotating temporary identifiers.
-Last-metre transfer is specified too: the ~155-byte Mode B claim in
-one static optical code, animated/multi-frame optical codes for the
-larger Mode A envelope, and NFC/contact (§16.2).
+| Object | Size | What it is |
+|---|---|---|
+| Mode A envelope | **276 B** | Outer header signed by the accepting terminal (relays verify it against a district certificate cache, §19.2) around an inner payer instruction encrypted to the payer's institution (HPKE, X25519). Relays see envelope id, destination institution, originating-terminal pseudonym, times and priority — not payer, payee or amount (§19.7) |
+| Mode A acknowledgement | **149 B** | Institution-signed result, encrypted to the terminal |
+| Mode B claim, applet profile (card/SIM/eSE) | **139 B** | Signed claim with monotonic counter and balance-after |
+| Mode B claim, limited-use-key profile (phone) | **241 B** | Single-use hardware key plus its issuer token certificate (§20) |
+| Credential / terminal certificate | **137–142 B** | Presented at first contact and cached; never relayed per payment |
+| Merchant invoice | **115 B** | Terminal-signed amount, payee and challenge, shown before the payer signs |
+
+**Universal relay budget: 288 bytes** (276 B actual worst case, headroom
+declared). Binary, big-endian, no optional fields, no floating-point
+money (integer centavos), idempotency by envelope id (Mode A) or by
+(credential, epoch, counter) (Mode B). Certificate chains and
+post-quantum signatures do not fit and are not smuggled in (§10).
+Last-metre transfer: one static optical code for the 139-byte claim,
+animated/multi-frame codes for first-contact bundles, NFC/contact (§16.2).
 
 ## 3. Relay rules (Mode A)
 
-1. **Blind transport.** Relays forward opaque envelopes; they hold no key
-   to read payer, payee, or amount.
-2. **Signed-only forwarding.** A relay forwards only envelopes carrying a
-   valid institution signature. Unsigned junk dies at the first relay —
-   this, plus dedup, is the primary flood defence.
+1. **Opaque transport.** Relays forward envelopes they hold no key to read
+   payer, payee, or amount from; the metadata they do see is named in §19.7.
+2. **Signed-only forwarding, as it can actually work (§19.2).** A relay
+   cannot fetch a payer's certificate offline, so v0.3's "valid
+   institution signature" was unimplementable as written. The accepting
+   terminal verifies the payer locally, then signs the outer header with
+   its own certified key; relays verify that signature against a district
+   terminal-certificate cache synchronised in peacetime (~370 KB for a
+   10k neighbourhood, §19.2). Envelopes from terminals outside the cache
+   are carried only under strict unknown-origin quota. Unsigned junk dies
+   at the first relay — this, plus dedup and per-terminal quotas, is the
+   primary flood defence.
 3. **Deduplication.** Each node forwards a given `envelope_id` at most
    once.
 4. **Expiry.** Envelopes past `expires_at` are dropped, never settled.
@@ -105,8 +125,10 @@ larger Mode A envelope, and NFC/contact (§16.2).
 
 ## 4. Mode B rules (offline microvalue)
 
-1. **Pre-funded only.** Balance increases only while online; each payment
-   decrements it atomically and increments the device counter.
+1. **Pre-funded only, hardware-enforced (§20).** Value increases only
+   while online; each payment either decrements an applet balance
+   atomically and increments its counter (T2), or consumes a single-use
+   hardware key (T1). A signing key alone (T0) is not a purse.
 2. **Caps (study values, revised in §10):** R$ 50.00 per transaction
    (the 2025 median person-to-business Pix was R$ 25), a loaded purse
    capped at R$ 200.00 with a R$ 100 default target (§15.4 — the float
@@ -134,31 +156,44 @@ larger Mode A envelope, and NFC/contact (§16.2).
    risk-adjusted guarantee fund; issuer bears its provisioning risk);
    its legal form remains a regulatory decision (§15.8).
 
+
 ## 5. LoRa bridge capacity (honest math)
 
-Assumptions: 256-byte binary envelope; indicative rates at 125 kHz
-bandwidth; **assumed** 1% duty cycle for planning (actual limits depend
-on Anatel rules for 915–928 MHz, dwell-time rules, and channel plan).
+Full derivation in §19.6: the radio manufacturer's published airtime
+formula (AN1200.13), 125 kHz, coding rate 4/5, 8-symbol preamble,
+explicit header, CRC on, under Brazil's restricted-radiation rules for
+915–928 MHz frequency hopping (average occupancy of any frequency at most
+0.4 s in 14 s below 250 kHz channel width, at least 35 hop channels —
+Anatel Ato 14448/2017, item 10.2.5; §24). Two corrections to earlier
+drafts: the binding limit is **dwell per hop, not a 1% duty cycle** (that
+figure was imported from another region's rules), and **SF11 and SF12 at
+125 kHz cannot be used at all** under a 400 ms dwell — at SF12 the
+preamble alone is 401 ms, at SF11 even a 1-byte payload needs ~414 ms.
+Every SF12 capacity figure in v0.1–v0.3 was for a radio setting this
+jurisdiction does not allow.
 
-| Spreading factor | Rate | Airtime/envelope | Envelopes/hour/channel | 8 channels |
+Maximum payload per frame under 400 ms, and the fragmented Mode A round
+trip (276 B envelope + 149 B acknowledgement, 13-byte fragment header),
+per 8-channel gateway area at a declared hypothesis of 5–10% useful
+channel occupancy (ALOHA, before loss):
+
+| SF | Max frame | Envelope fragments | Round-trip airtime | Envelopes/hour/area |
 |---|---|---|---|---|
-| SF7 (short range) | 5,470 bit/s | 0.37 s | ~96 | ~769 |
-| SF9 (medium range) | 1,760 bit/s | 1.16 s | ~31 | ~248 |
-| SF12 (long range) | 293 bit/s | 6.99 s | ~5 | ~41 |
+| SF7 | 255 B (399.6 ms) | 2 | 0.75 s | ~1,900–3,800 |
+| SF8 | 138 B | 3 | 1.50 s | ~960–1,900 |
+| SF9 | 66 B | 6 | 3.29 s | ~440–880 |
+| SF10 | 24 B | 26 | 14.7 s | ~100–200 |
+| SF11/SF12 | — | not usable under 400 ms dwell at 125 kHz | — | — |
 
-(This table is a per-transmitter duty-cycle reading, corrected and
-aggregated in §9, with the 288-byte budget of §10 and the
-essential-fraction break-evens of §18.1. It also predates that budget:
-at 288 bytes even SF7 needs ~0.42 s of raw airtime at 5,470 bit/s
-(288×8/5,470), above the 400 ms dwell time of §9 before any preamble,
-header or coding overhead, and 288 bytes exceeds the 255-byte radio
-FIFO — so fragmentation is required at SF7 too, unless the envelope
-is reduced enough to fit both limits with overhead included. See §9
-for what this does to the aggregate capacities.) Conclusion: LoRa drains
-prioritized essentials out of an isolated area.
-It does **not** carry a city's normal payment volume. Wi-Fi/BLE form the
-dense local mesh; LoRa is the long, narrow bridge. Urban range is far
-below rural range; no radio propagation is measured here.
+Selective-repeat retransmission at a hypothesised 10% fragment loss
+derates these by a further ~10%; whole-envelope retry would derate SF9 by
+~45% and SF10 to almost nothing (§19.6). Conclusion, stronger than before:
+LoRa drains prioritised essentials — one SF7 area covers a 10k
+neighbourhood's essential peak several times over, a 500k city needs
+roughly seven SF7 areas at the low end, and a capital does not close
+(§18.1). It does **not** carry a city's normal payment volume. Wi-Fi/BLE
+form the dense local mesh; LoRa is the long, narrow bridge. Urban range is
+far below rural range; no radio propagation is measured here.
 
 ## 6. Threat model
 
@@ -174,7 +209,7 @@ below rural range; no radio propagation is measured here.
 | AI-accelerated attack | Degraded-mode operation as a requirement, not an afterthought | Attacker adaptation is continuous; exercises must recur |
 | RF jamming | Geometry (1 m links), optical/NFC/contact last metre, band diversity, physical carriage, detection with backoff (§16) | **No radio answer under dense military jamming** — only optical, NFC/contact, carriage and cash; Mode B acceptance survives, Mode A liveness does not |
 | Compromised POS / colluding merchant | Caps, counters, audit chain, snapshot-age good faith, aggregate fund limits | Bounded and attributable, not prevented; fund farming scales with fake identities |
-| Relay withholding / eclipse | Many egress points, dedup, expiry, ACK-or-not-settled | A fully eclipsed area degrades to Mode B; liveness is not guaranteed |
+| Relay withholding / eclipse | Many egress points, dedup, expiry, state-unknown rule (§3.7), reconciliation | A fully eclipsed area degrades to Mode B; liveness is not guaranteed |
 | Revocation staleness | Snapshot-age cap decay, purse cap, suspension policy | Exposure window = snapshot age + envelope TTL, bounded by caps |
 
 ## 7. Relation to sibling projects
@@ -198,7 +233,7 @@ its own settlement core, currency and caps (sized to its median retail
 transaction), radio bands and spectrum rules (LoRa frequency plans
 differ by region), terminal certification, consumer-protection and
 risk-allocation rules, and language. What transfers unchanged is the
-pattern: blind mesh transport to normal settlement, pre-funded offline
+pattern: mesh transport to normal settlement, pre-funded offline
 microvalue with bounded loss, and essentials priority under prolonged
 failure.
 
@@ -235,8 +270,9 @@ reported Dec 2026).
 
 Degraded demand is the essential slice, not normal volume. With
 essentials at a declared hypothesis of 20–50% of P2B count (central
-35%, grounded in supermarket share of retail revenue and household
-food budget share, 2024–2025 statistics) and peak hour at twice the
+35%; a hypothesis, not a measurement — no public series splits Pix
+person-to-business count by essential category, §24, and §18.1 shows
+the conclusions across f = 0.10–1.00) and peak hour at twice the
 12-hour average, essential peak demand is approximately:
 
 | Area | Essential peak |
@@ -247,44 +283,27 @@ food budget share, 2024–2025 statistics) and peak hour at twice the
 
 Local mesh capacity is not the bottleneck. A derated planning figure
 for Wi-Fi multi-hop is 50–300 envelopes/second per cell and for BLE
-5–40/second per cell (256–288-byte envelopes, declared assumptions);
+5–40/second per cell (276-byte envelopes, declared assumptions, §24);
 one neighbourhood's entire essential peak is ~0.07/second. What does
 not close is naive flooding (cost grows with node count) and a single
 egress funnel for a city: directed routing to many egress points is a
 requirement, not an optimization.
 
-LoRa, corrected: the table in §5 is a per-transmitter duty-cycle
-reading, not a channel limit. In the Brazilian 915–928 MHz plan the
-binding rule is a 400 ms dwell time, and the radio FIFO caps one frame
-at 255 bytes. Under the honest 288-byte budget (§10) no spreading
-factor carries an envelope in one uplink: SF9/SF12 miss the dwell time
-by a wide margin, and even SF7 needs ~0.42 s of raw airtime
-(288×8/5,470 bit/s) — already above 400 ms before preamble, header or
-coding overhead — for a payload larger than the FIFO. "Fragmentation
-or SF7" was therefore wrong: **fragmentation is required at SF7 too**,
-unless the envelope is reduced enough to fit dwell time and FIFO with
-overhead included. Aggregated planning (ALOHA, 5–10% occupancy,
-declared hypothesis): SF7 ~3,900–7,800 envelopes/hour per 8-channel
-gateway area, SF9 ~1,240–2,480, SF12 ~210–410. **These aggregate
-capacities, here and in §18.1, are an optimistic ceiling computed
-without fragmentation overhead** — at least two frames per envelope,
-each repeating preamble, header and fragment fields, plus the
-envelope loss when any one fragment is lost and whatever retransmission
-policy answers it. No defensible single derating percentage is
-calculable from this draft, because the fragment format, coding rate,
-preamble length and retransmission policy are not yet specified
-(§19); the honest statement is directional only — real capacity is
-lower, and every gateway count derived from these figures is a lower
-bound. A neighbourhood closes with one SF7/SF9 area, with margin to
-spare (§18.1); a 500k city needs several; a capital does not close
-over LoRa — one SF7 gateway area carries roughly **3.0–6.1%** of its
-essential peak (3,900–7,800 of the ~128,333/hour central figure of
-§18.1, before fragmentation derating). LoRa drains a prioritized
-subset; total-isolation volume belongs to Mode B.
+LoRa: §5 and §19.6 carry the corrected, reproducible arithmetic —
+dwell per hop (400 ms), not a 1% duty cycle; SF11/SF12 unusable at
+125 kHz under that dwell; fragmentation and the acknowledgement
+included; selective repeat specified. Per 8-channel gateway area at
+5–10% useful occupancy (H): SF7 ~1,900–3,800 Mode A round trips/hour,
+SF9 ~440–880, SF10 ~100–200, before a ~10% retransmission derating at
+10% fragment loss (H). A neighbourhood closes with one SF7 area with
+margin, and with one SF9 area only up to f ≈ 0.60 (§18.1); a 500k city
+needs roughly seven SF7 areas at the low end; a capital does not close
+over LoRa — one SF7 area carries roughly **1.5–3.0%** of its essential
+peak (1,900–3,800 of ~128,333/hour). LoRa drains a prioritised subset;
+total-isolation volume belongs to Mode B and to the offline card (§22).
 
 Fleet: 55.6 million POS terminals were reported in Brazil in Q2 2026
-(central-bank statistics, with double counting across acquirers;
-14.3 million shared). Density, corrected in v0.3: an earlier draft
+(central-bank statistics, with double counting across acquirers). Density, corrected in v0.3: an earlier draft
 took comfort from "even 1% usable = ~26 relay nodes in a 10k
 neighbourhood". Percolation refutes it. Over a hypothesised 2 km² at
 100 m effective range, 26 nodes give mean degree π·λ·r² ≈ 0.4 against
@@ -292,15 +311,20 @@ neighbourhood". Percolation refutes it. Over a hypothesised 2 km² at
 Break-even (§18.2): roughly 3–7% of phones effectively relaying at
 ~100 m, or ~10–20% of POS terminals enabled and powered, or a mix,
 before clustering derating, which can double it; at 50 m effective
-range ~13.6% of phones for bare percolation and ~24.3% for robust
+range ~14.6% of phones for bare percolation and ~25.9% for robust
 mean degree, likewise before clustering (§18.2 table); at 30 m a phone
 mesh does not close at all.
 Urban node density *is* a binding constraint, together with
 distribution, power and permission; a sparse fixed long-link backbone
-plus phone density at the edges is a requirement, not a preference. Smartphone
-internet use reached 84% of the population aged 10+ in 2024 and NFC
-payment use ~64% of smartphone owners in Nov 2025, unevenly across
-platforms — QR/BLE must be a first-class path, NFC an accelerator.
+plus phone density at the edges is a requirement, not a preference.
+In 2024, 88.9% of Brazilians aged 10+ had a mobile phone for personal
+use (167.5 million people, i.e. ~79% of the whole population — the
+denominator §18.2 now uses, correcting v0.3's application of an aged-10+
+share to all inhabitants) and 89.1% of those aged 10+ used the internet
+(IBGE PNAD Contínua 2024, §24). No auditable public series was found for
+NFC capability in the active Brazilian phone base, so v0.3's NFC
+percentage is withdrawn (§24): QR/BLE must be a first-class path, NFC an
+accelerator, and the capability census is an operator measurement (§20).
 
 Latency: Mode A local mesh 0.3–2 s, planning p95 5–30 s, so a 15–30
 minute transport validity is coherent; via LoRa the queue dominates.
@@ -315,31 +339,40 @@ settlement in days — §11). Mode B decision is local, under ~2–5 s.
 
 ## 10. Cryptography, secure element, keys (specified)
 
-Two profiles, because hardware decides. Profile **E**: Ed25519
-signatures (64 B) with X25519/HPKE encryption. Profile **P**: ECDSA
-P-256 with deterministic nonces (raw 64 B signature) and ECDH
-P-256/HPKE, because documented mobile discrete-secure-element-class keystores do
-P-256, not Ed25519/X25519. Mode A is two-layer, resolving an earlier
-contradiction: an outer signed header relays can verify (signed-only
-forwarding) around an inner instruction encrypted to the payer's
-institution, with a merchant invoice challenge binding the amount.
-Mode B is a signed claim readable by the accepting merchant locally
-and re-encrypted when forwarded.
+Signing profiles, because hardware decides. Profile **E**: Ed25519
+(64 B signature). Profile **P**: ECDSA P-256 (raw 64 B), because the
+documented discrete-secure-element-class mobile keystores and the
+closed platform's secure enclave do P-256 and not Curve25519 (§20,
+§24). Encryption is **not** split by profile, correcting v0.3: the
+ephemeral HPKE key is generated in software and never needs the secure
+element, so both profiles use DHKEM(X25519) with a 32-byte encapsulated
+key (RFC 9180) instead of the 65-byte P-256 encapsulation. Mode A is
+two-layer: an outer header signed by the accepting terminal, which
+relays can verify against a district cache (§19.2), around an inner
+payer instruction encrypted to the payer's institution and bound to the
+terminal-signed invoice by hash. Mode B is a signed claim readable by
+the accepting merchant locally.
 
-Byte budget with real sizes: Mode A profile E ≈240 B encoded, Mode B
-≈155 B. A universal 256-byte budget does **not** close for profile P
-(~273 B) or first-contact self-contained credentials (~267 B);
-certificate chains and post-quantum signatures (ML-DSA-44 alone is
-2,420 B) are out by a wide margin. **Honest universal budget: 288
-bytes**, fragmented over LoRa. Airtime recalculated with preamble/FEC
-at 1% assumed per-transmitter duty: ~94/30/4 envelopes/hour
-(SF7/SF9/SF12) for Mode A-E, ~73/23/3 fragmented at 288 B. The §5
-conclusion stands and strengthens.
+Exact sizes (§19): Mode A **276 B** in both profiles, acknowledgement
+149 B, Mode B applet claim 139 B, Mode B limited-use-key claim 241 B,
+certificates 137–142 B presented at first contact and cached, never
+relayed per payment. **Universal relay budget: 288 bytes.** Certificate
+chains and post-quantum signatures (ML-DSA-44 alone is 2,420 B) are out
+by a wide margin; post-quantum migration is a version change with a new
+budget and new radio arithmetic, not a silent upgrade.
 
-Assurance tiers follow hardware, not hope (declared hypothesis):
-SE-2 (embedded secure element, SIM, card, discrete-secure-element-class) carries
-full Mode B caps; SE-1 (TEE) half caps; software-only wallets get
-**no Mode B**. Attestation happens at provisioning (challenge,
+Assurance tiers follow what the hardware can be made to *enforce*, not
+what chip is present (§20 is the full map, and it demotes most phones):
+**T2 applet** (card, SIM/eSIM or embedded secure element running a
+scheme applet that decrements atomically) carries full Mode B caps;
+**T1 limited-use keys** (phone hardware keystore that enforces a
+usage-count limit in hardware, attested as such) carries full caps in
+single-use tokens, with the denomination friction §20 names; **T0
+signing key only** (the ordinary TEE/secure-enclave keystore, including
+the closed platform) gets **no pre-funded Mode B at all**, because a key
+that will sign any claim the app presents bounds nothing — those phones
+do Mode A, and their owners use the offline card (§22) or a purse card
+in total isolation. Software-only wallets likewise get no Mode B. Attestation happens at provisioning (challenge,
 certificate chain, security level), never per payment. The loaded
 purse itself is capped — **R$ 200 study value, R$ 100 default target
 (§15.4; the float dominates total social cost, §15.2)** — closing a
@@ -354,7 +387,9 @@ no snapshot or no trusted time means Mode B refuses).
 Caps, revised: R$ 50/transaction and R$ 200 loaded purse stand as
 study values; the per-day payer cap becomes a **cumulative offline
 allowance** reset only online (a calendar-day cap is unenforceable
-across offline merchants and depends on a trusted clock); the flat
+across offline merchants and depends on a trusted clock; in the applet
+profile the loaded balance *is* that allowance, so §19 carries one
+balance-after field, not two numbers that can disagree); the flat
 R$ 2,000/merchant/day cap (~80 median transactions — a supermarket
 exhausts it in the morning, a fake identity finds it generous) becomes
 category/turnover-based, with aggregate guarantee-fund limits per
@@ -389,7 +424,10 @@ Loss model (declared scenarios, excess = compromised credentials ×
 (clone factor − 1) × R$ 200 purse): neighbourhood episode excess
 ~R$ 8k, guarantee fund ~R$ 24k; city ~R$ 360k, fund ~R$ 1.08M;
 regional ~R$ 7.6M, fund ~R$ 15.2M (roughly 0.8–1.9% of gross capped
-exposure). Systemic compromise is not fund-coverable; the answer is
+exposure). In plain units those scenarios are 40, 1,800 and 38,000 excess
+full purses respectively (excess ÷ R$ 200) — chosen stress levels, not
+observed compromise rates, and a real operator must replace them with
+its own fraud data. Systemic compromise is not fund-coverable; the answer is
 cap decay and Mode B suspension, declared openly. Scenarios must also
 include the jamming-assisted staleness window (§16, §18.5):
 interference that forces an area into Mode B simultaneously ages its
@@ -423,32 +461,40 @@ are part of the design: quarterly tabletop, semiannual live, annual
 national with a clone-and-core-failure red team — a degraded mode
 never exercised does not exist. Loss allocation belongs in scheme
 regulation, never in a consumer click-through; post-episode public
-accounting is required. Privacy by design: relays near-blind, no
+accounting is required. Privacy by design: relays unable to read amount, payer or payee (§19.7), no
 category code in the envelope (a pharmacy category would leak
 sensitive data), linkability only within a load epoch and declared,
 minimum retention.
 
 ## 13. World state of the art, compared
 
-Offline payment is being built everywhere, in three machines:
-deferred authorization on issuer credit (Swedish offline chip cards:
-floor limit at least SEK 2,000, one-week cumulative chip limit, 7-day
-terminal storage, essentials for up to seven days from July 2026;
-Norway 6 h/7-day windows; Denmark DKK 20,000 accumulated; Estonia
-exercised offline card payment live in June 2026 and phone-only
-customers could not pay), pre-funded stored value (digital euro
-offline on a secure chip, pilot from H2 2027, holding cap under
-discussion around €3,000; e-CNY dual-offline NFC, anonymous wallet
-¥2,000/transaction, ¥5,000/day, ¥10,000 balance; UPI Lite X NFC,
-₹500/transaction, ₹2,000 wallet, ₹4,000/day, merchant reconnects
-within 4 days; Sand Dollar tiered B$500/B$8,000; Ghana eCedi offline
-pilot ~173 participants, launch postponed), and hardened physical
-points (Ukraine Power Banking: branches with alternative power,
-satellite links, secure cash, offline capacity).
+Offline payment is being built everywhere, in three machines (sources
+and the wallet-limit/offline-limit distinction in §24):
+deferred authorization on issuer credit (Swedish offline chip cards
+from 1 July 2026: physical card plus PIN, floor limit at least
+SEK 2,000 per transaction at essential outlets, accumulated chip limit
+of about one week of essential purchases, 7-day terminal storage;
+Norway 6 hours by default and up to 7 days for essential retailers;
+Denmark's national card up to DKK 20,000 accumulated, with a
+contingency measure covering most supermarket chains for at least a
+week; Estonia exercised offline card payment live in June 2026 and the
+customers who could not pay were the phone-only ones), pre-funded
+stored value (digital euro offline on a secure chip, pilot from
+H2 2027 — the ~€3,000 figure in discussion is a *holding* limit, not an
+offline limit; e-CNY dual-offline NFC hard wallets — the published
+¥2,000/¥5,000/¥10,000 figures are anonymous-wallet tier limits, not
+offline limits; UPI Lite X NFC, ₹500/transaction, ₹2,000 wallet,
+₹4,000/day, merchant reconnects within 4 days; Sand Dollar preset-value
+offline payments — B$500/B$8,000 are wallet holding tiers; Ghana's
+offline eCedi pilot, small and not launched at scale), and hardened
+physical points (Ukraine Power Banking: about 2,400 branches with
+alternative power, backup communications and enhanced cash). v0.3
+quoted several holding limits as if they were offline limits; they are
+not, and no comparison in this document may use them as such.
 
 Verdict on the differential: architecturally real, operationally
 unproven. No production or pilot system above transports the payment
-**order** through blind relays to live settlement; they authorize at
+**order** through relays that cannot read amount, payer or payee to live settlement; they authorize at
 the edge, transfer pre-funded value, or harden physical points. The
 mechanism exists as prior art in open cryptoasset experiments
 (signed transactions over Bluetooth/LoRa mesh to a gateway), so it is
@@ -515,8 +561,10 @@ refusing release without ACK.
 Hybrid-war lessons as requirements: continuity engineered in
 peacetime (Ukraine), power as first dependency, rerouting absorbs
 cable damage while exercises expose human failure (Baltic/northern
-Europe), strategic agreement is not deployment (Taiwan, offline
-reported not mature in Apr 2026). Planned, capped, exercised and
+Europe), strategic agreement is not deployment (Taiwan: dual-offline money
+argued in the financial-war debate, while the central bank's April 2026
+report saw no urgent need to issue a retail CBDC and kept research and
+pilots, §24). Planned, capped, exercised and
 legally allocated in peacetime — in wartime there is no time to
 invent it.
 
@@ -576,7 +624,7 @@ is loaded *before* the crisis without depending on anyone remembering.
    https://swedenherald.com/article/offline-contactless-payments-coming-by-next-summer).
    Honest reading: Sweden bought *deferred authorisation on issuer
    credit* with machinery already in the chip. Pix Mesh Mode B
-   (pre-funded value in a phone secure element) and Mode A (blind mesh
+   (pre-funded value under hardware enforcement, §20) and Mode A (mesh
    transport) are new software on both ends. Sweden proves the
    governance pattern — central bank convenes, market builds, issuer
    bears its risk — not that Pix Mesh is free.
@@ -665,9 +713,11 @@ is a refusal to buy the expensive version:
   that matter, or Mode A is re-scoped there to fixed backbone,
   carriage and Mode B (§18.4). "No forced replacement" is a cost
   decision with a coverage price, declared.
-- **No new secure element in phones.** Mode B uses the secure element,
-  SIM, card or TEE already present, at the assurance tiers of §10;
-  software-only wallets get no Mode B. Buying hardware for the
+- **No new secure element in phones.** Mode B uses only hardware that
+  can enforce it — card/SIM/embedded applet (T2) or attested limited-use
+  keys (T1), §20; an ordinary TEE or secure-enclave signing key (T0) and
+  software-only wallets get no Mode B, which is one reason §22 puts the
+  card first. Buying hardware for the
   population is the CBDC-card bill this design declines.
 - **Build once per technology stack, not once per participant.** Pix
   ended 2025 with 926 participating institutions (BCB Pix management
@@ -868,7 +918,7 @@ attack — which is why the default is R$ 100 and not R$ 0.
    household into overdraft fees in peacetime has failed before the
    crisis.
 2. **Load only to the attested device.** Top-up value can only enter
-   the secure element provisioned and attested for that credential
+   the applet or attested limited-use-key store provisioned for that credential (§20)
    (§10). There is no "top up to a new phone" path without full
    re-provisioning, a cooling period (study value 24 h before the new
    credential can hold more than R$ 50), and revocation of the old.
@@ -1143,8 +1193,8 @@ noise figure (IN Electronics, Nov/Dec 2026). Desktop jammer example:
 25 W = 44 dBm over 45 MHz → per 125 kHz channel 44 − 25.6 ≈
 **+18 dBm effective**. Against a +14 dBm (H, conservative) LoRa
 transmitter, a barrage jammer at the same distance as the transmitter
-is only ~4 dB above the signal — inside SF9–SF12 tolerance
-(≈ −12.5 to −20 dB S/N by the 2.5 dB/step rule), outside SF7 comfort
+is only ~4 dB above the signal — inside SF9–SF10 tolerance in this jurisdiction (SF11/SF12 are not usable at 125 kHz under the 400 ms dwell, §5 — the jamming margin v0.3 claimed from them does not exist here)
+(≈ −12.5 to −15 dB S/N by the 2.5 dB/step rule), outside SF7 comfort
 (≈ −7.5 dB). But geometry again: a gateway 2 km from the node and
 200 m from the jammer sees the jammer 20 dB stronger by distance alone,
 and no spreading factor survives that. And barrage is the *dumb*
@@ -1161,9 +1211,9 @@ operating bandwidth in the 902–928 MHz plan, 162–325 bit/s, payloads
 dwell; survey 2026-10-26, urban measurement 2025 showing up to 20%
 better packet reception and −138 dBm minimum RSSI vs −120 dBm) is the
 strongest sub-GHz option against narrowband/selective jamming, at
-brutal data rate: a 288-byte envelope needs ≥3 fragments at 125 bytes
+brutal data rate: a 276-byte envelope needs ≥3 fragments at 125 bytes
 and ~7–14 s of airtime at 162–325 bit/s before overhead (H arithmetic:
-288×8/325 ≈ 7.1 s). It is an essentials trickle under fire, never
+276×8/325 ≈ 6.8 s). It is an essentials trickle under fire, never
 volume.
 
 **Military density.** Vehicle/airborne electronic warfare is a
@@ -1183,12 +1233,12 @@ jamming is lying. This one does not: see §16.3.
    "bring devices close" transfer: at 1 m, BLE beats a handheld jammer
    20 m away on the numbers above. Proximity is a specified mode, not a
    user improvisation.
-2. **Leave radio for the last metre.** Optical QR: a 288-byte envelope
-   fits comfortably (QR maximum ~2,953 bytes; ~300 bytes practical on a
-   phone screen is the right planning figure — so 288 bytes is at the
-   edge of one static code and the design must specify either the
-   ~155-byte Mode B claim in one code, or animated/multi-frame QR for
-   Mode A) (sources 2026). NFC at 13.56 MHz, ≤~4 cm inductive coupling
+2. **Leave radio for the last metre.** Optical QR: a 276-byte envelope
+   fits (QR maximum ~2,953 bytes; ~300 bytes practical on a phone
+   screen is the right planning figure, H — so the 139-byte applet claim
+   is one static code, the 241-byte phone claim is at the edge, and
+   first-contact bundles with a certificate need animated/multi-frame
+   codes, §19.5). NFC at 13.56 MHz, ≤~4 cm inductive coupling
    (ISO/IEC 14443): jamming a 4 cm inductive link from metres away
    requires field strengths that are impractical for a handheld device
    and conspicuous for anyone else. Contact chip and cash remain.
@@ -1206,7 +1256,7 @@ jamming is lying. This one does not: see §16.3.
    A phone or POS that physically leaves the jammed area — a bus, a
    delivery rider, a merchant walking two blocks — is a relay no jammer
    can follow everywhere. Specified: opportunistic carriage with the
-   same blind-relay rules, priority-0 first, expiry respected. This is
+   same opaque-relay rules, priority-0 first, expiry respected. This is
    the payments analogue of the Ukraine lesson: when radio is denied,
    move matter, not waves. Latency is minutes to hours; the three-clock
    design (§9/§11) already separates checkout decision from transport,
@@ -1273,7 +1323,7 @@ jamming is lying. This one does not: see §16.3.
   it fails as a universal path (§17.3). Wi-Fi Direct/classic P2P keeps
   radios associated and awake; planning figure (H) 100–300 mW sustained
   — acceptable for a plugged-in POS, not for a pocket phone all day.
-- **Transfers are negligible.** A 288-byte envelope, even at a wasteful
+- **Transfers are negligible.** A 276-byte envelope, even at a wasteful
   1 s of 100 mW radio+CPU (H), is 0.1 J. One thousand relays = 100 J =
   0.18% of a 15.4 Wh battery. **Listening is the entire energy problem;
   forwarding is free.** Any design that rations forwards to save battery
@@ -1396,39 +1446,40 @@ per day; peak hour = 2× the 12-hour average, so
 | 0.80 | 587 | 29,333 | 293,333 |
 | 1.00 (no triage at all) | 733 | 36,667 | 366,667 |
 
-Against capacities from §9 (local mesh derated 50–300 envelopes/s per
-Wi-Fi cell = 180,000–1,080,000/h; LoRa SF7 area ~3,900–7,800/h, SF9
-~1,240–2,480/h, low ends used). The LoRa figures are the optimistic
-ceiling of §9 — no fragmentation overhead, although fragmentation is
-required even at SF7 under the 288-byte budget — so every LoRa gateway
-count below is a lower bound, raised by a derating this draft cannot
-yet quantify (§9, §19):
+Against capacities from §9/§19.6 (local mesh derated 50–300 envelopes/s
+per Wi-Fi cell = 180,000–1,080,000/h, H; LoRa Mode A round trips per
+8-channel area at 5% useful occupancy, fragmentation and acknowledgement
+included: SF7 ~1,900/h, SF9 ~440/h, SF10 ~100/h; a further ~10%
+retransmission derating at 10% fragment loss, H, is not in the counts
+below, so they are lower bounds by that much):
 
 - **Local mesh never breaks on f.** Even f = 1.0, a neighbourhood peak
   is 0.2 envelopes/s. f is irrelevant to local capacity by two to three
   orders of magnitude. (Flooding/routing discipline, §9, is the real
   local constraint, not demand.)
-- **LoRa neighbourhood: never breaks.** One SF7 area (3,900/h) covers
-  f up to 3,900×6/(10,000×0.44) = **5.3** — i.e. five times all P2B
-  traffic. One SF9 area covers f ≤ 1.7. A neighbourhood is safe at any
-  defensible f.
-- **LoRa city 500k: breaks inside the plausible range.** One SF7 area:
-  f ≤ 0.11. Five SF7 areas: f ≤ 0.53. Ten: f ≤ 1.06. At central
-  f = 0.35 the city needs ~3.3 SF7 areas (10.4 SF9); at f = 0.5, 4.7
-  (14.8); at f = 1.0, 9.4 (29.6). **Break-even statement:** a 500k city
-  over LoRa is a gateway-count decision, feasible at 5–10 well-placed
-  SF7 areas for f ≤ 0.5–1.0, and the plan must state its f.
-- **Capital 5M: broken at every f.** f = 0.10 already needs ~9.4 SF7
-  areas under ideal ALOHA assumptions that dense urban deployment will
-  not honour (co-channel interference between areas, §9 hypotheses);
-  central f needs ~33. §9's conclusion stands at all f: LoRa drains a
-  prioritised subset of a capital; volume belongs to Mode B and to
-  whatever egress survives.
+- **LoRa neighbourhood: safe at SF7, conditional at SF9.** One SF7 area
+  (1,900/h) covers f up to 1,900×6/(10,000×0.44) ≈ **2.6** — all
+  person-to-business traffic and more. One SF9 area (440/h) covers only
+  f ≤ **0.60**: enough for the central hypothesis, not for untriaged
+  volume. v0.3's "never breaks" rested on capacities without
+  fragmentation or acknowledgements and is withdrawn.
+- **LoRa city 500k: a gateway-count decision, and a bigger one.** At
+  central f = 0.35 (12,833/h) the city needs ~6.7 SF7 areas or ~29 SF9
+  areas at the low end; at f = 0.5, ~9.6 SF7; at f = 1.0, ~19 SF7.
+  Feasible as fixed public furniture in isolation-prone districts,
+  not as an afterthought, and the plan must state its f and its SF.
+- **Capital 5M: broken at every f.** Central f needs ~67 SF7 areas
+  under ALOHA assumptions that dense urban deployment will not honour
+  (co-channel interference between areas). LoRa drains a prioritised
+  subset of a capital; volume belongs to the offline card (§22), Mode B
+  and whatever egress survives.
 
-Verdict: **f is the least critical hypothesis.** It moves gateway counts
-linearly and changes no architectural conclusion except city-scale
-LoRa provisioning. Anyone arguing about 35% vs 50% is arguing about
-~1.4 extra gateway areas in a 500k city.
+Verdict: **f is still the least critical hypothesis, but the radio
+setting is not.** f moves counts linearly; SF7 versus SF9 moves them by
+a factor of four, and SF11/SF12 — the long-range settings a planner
+would reach for — are not legally available at 125 kHz here (§5).
+Range must therefore be bought with antenna height, siting and more
+gateways, not with spreading factor.
 
 ### 18.2 Relay participation × range: the critical product
 
@@ -1451,23 +1502,24 @@ density:
 
 Supply, neighbourhood 10k (H area 2 km², i.e. 5,000 inhab/km²; varied
 below): POS ≈ 55.6M/213M ≈ 0.26 per inhabitant (§9, with double
-counting) ≈ 2,610 terminals; smartphones with internet ≈ 84% of 10+
-(§9) ≈ 8,400 phones (H simplification). Both denominators are
-optimistic and the percentages below inherit that: the POS count
-double-counts terminals (so the share of *real, distinct* terminals
-required is higher than stated), and 84% is measured over the
-population aged 10+, applied here to all 10,000 inhabitants.
+counting) ≈ 2,610 terminals; mobile phones for personal use ≈ 167.5 million
+people in 2024 (§9), i.e. ~7,900 per 10,000 inhabitants — not the 8,400
+v0.3 obtained by applying an aged-10+ share to everyone. Both
+denominators remain optimistic: the POS count double-counts terminals
+(so the share of *real, distinct* terminals required is higher than
+stated), and a phone for personal use is not necessarily a smartphone
+that can relay.
 
 | Scenario (2 km²) | Nodes needed | % of POS | % of phones |
 |---|---|---|---|
-| r=50 m, percolation | 1,146 | 44% | 13.6% |
-| r=100 m, percolation | 286 | 11% | **3.4%** |
-| r=100 m, robust (8) | 509 | 20% | **6.1%** |
-| r=150 m, percolation | 127 | 4.9% | 1.5% |
-| r=30 m, percolation | 3,183 | 122% (impossible) | 38% |
+| r=50 m, percolation | 1,146 | 44% | 14.6% |
+| r=100 m, percolation | 286 | 11% | **3.6%** |
+| r=100 m, robust (8) | 509 | 20% | **6.5%** |
+| r=150 m, percolation | 127 | 4.9% | 1.6% |
+| r=30 m, percolation | 3,183 | 122% (impossible) | 40% |
 
 Area sensitivity at r=100 m, percolation: 1 km² (dense) needs 143 nodes
-(5.5% POS / 1.7% phones); 4 km² (sprawling) needs 573 (22% / 6.8%).
+(5.5% POS / 1.8% phones); 4 km² (sprawling) needs 573 (22% / 7.3%).
 And three derating factors, each real: nodes are clustered in shops and
 homes, not Poisson (H factor 1.5–3× more nodes for the same coverage);
 indoor-to-street range is a fraction of street range; participation
@@ -1478,8 +1530,8 @@ charging = backbone, §17.2 — but people are home, clustered).
 closes if and only if roughly **3–7% of phones are effectively relaying
 at ~100 m effective range, or ~10–20% of POS terminals are enabled and
 powered, or a mix** — before clustering derating, which can double it.
-At 50 m effective range it needs ~13.6% of phones for bare percolation
-(1,146 of ~8,400, table above) and ~24.3% for robust mean degree
+At 50 m effective range it needs ~14.6% of phones for bare percolation
+(1,146 of ~7,900, table above) and ~25.9% for robust mean degree
 (1,019 nodes/km² × 2 km² ≈ 2,038), before clustering derating:
 possible only with
 enrolment at scale and OS cooperation (§17.3), which opt-in alone may
@@ -1507,7 +1559,7 @@ Effective hop progress (H) 70 m at r=100 m:
 | 100 | 1.0 km | 0.7 km | ~10 | 128/h |
 | 500 | 0.45 km | 0.3 km | ~5 | 26/h |
 
-Bandwidth per egress is trivial at every row (2,567 × 288 B ≈ 0.74
+Bandwidth per egress is trivial at every row (2,567 × 276 B ≈ 0.71
 MB/h). **Hops are the constraint**: at 45 hops, per-hop success must be
 ≥99.8% for 90% end-to-end (0.998^45 ≈ 0.91), latency and churn compound,
 and directed routing state is stale on arrival. Planning rule derived:
@@ -1529,7 +1581,7 @@ Critical, in order: **(1) effective radio range in real streets/homes
 (r enters squared); (2) effective relay participation (enrolment × OS ×
 vendor × battery × behaviour); (3) egress sprinkle in real incidents;
 (4) clustering derating.** Not critical: essential fraction f (linear,
-§18.1), envelope size within 240–288 B, local mesh bandwidth.
+§18.1), envelope size within 139–276 B, local mesh bandwidth.
 
 Exercise design (no agency dependency; a scheme operator, a university,
 or volunteers can run it): one neighbourhood, one weekend, consented
@@ -1628,45 +1680,928 @@ keeps Mode A "operationally unproven" (§13).
 - NFC ≤4 cm / QR capacity (2026): https://www.wellnesswaves.co.uk/nfc-vs-qr-vs-rfid-vs-bluetooth/ ; https://qrocket.io/blog/nfc-vs-qr-codes/
 - Percolation threshold πλr²≈4.5: https://www.researchgate.net/publication/37408521_The_Costly_Path_from_Percolation_to_Full_Connectivity
 
-## 19. Known open items in v0.3
+## 19. Field-by-field protocol
 
-Declared limits of this draft, not promises and not a roadmap with
-dates. Until these close, this document is a refined concept and does
-not claim to be a finished technical design, let alone the state of
-the art.
+Concept-level wire format, complete enough to cost, to argue with and to
+find holes in. It is not an implementation and this repository contains
+no code; a real scheme would freeze these formats only after
+interoperability testing and independent cryptographic review.
 
-1. **Field-by-field protocol.** No complete wire format yet: every
-   field with its exact byte length and encoding, fragmentation and
-   reassembly format (which is also what blocks a quantified LoRa
-   fragmentation derating, §9), and the merchant's offline
-   verification procedure step by step — what the terminal checks, in
-   what order, and what it does on each failure.
-2. **Secure element per platform.** §10 tiers assurance by hardware
-   class; it does not yet map each tier onto the actual device
-   platforms in the field, their provisioning and attestation paths,
-   and the share of the population each platform really covers.
-3. **Auditable sources.** §9–§14 still rest partly on figures cited
-   without a checkable source list of the §18.6 kind; the world
-   comparison table and the inputs of the loss model (§11, §15.3)
-   need the same treatment — every number traceable, every hypothesis
-   labelled with its basis.
-4. **Unmodelled settings and adversaries.** Rural and low-density
-   areas (the sizing here is urban), accessibility for people who
-   cannot use a smartphone flow, the fake merchant, organized fraud
-   at scale, and the fake egress point that advertises connectivity
-   it does not have.
-5. **The simpler alternative, quantified.** A Swedish-style offline
-   card scheme — pre-funded cards and terminals, no mesh — has not
-   been costed and sized on the same denominators as §15 and §18, so
-   the mesh has not yet beaten its strongest simpler rival with
-   numbers.
-6. **Gateway governance.** The legal and operational form of the
-   fixed gateway layer: who may run one, under what liability,
-   spectrum and consumer-protection duties, how gateways are
-   authenticated, audited, and removed, and who pays for their
-   operation in peacetime (§15 names payers; it does not settle this).
-7. **Editorial consistency.** §2 and §5 still carry first-draft
-   wording — the 256-byte envelope, the pre-fragmentation LoRa table —
-   corrected in place by notes pointing at §9 and §10 rather than
-   rewritten as one coherent text. A reader of the early sections
-   alone can still take away superseded numbers.
+### 19.1 Encoding rules (all objects)
+
+Binary, big-endian, fixed length per version, no optional fields, no
+type-length-value, no text. Money is integer centavos in 3 bytes
+(maximum R$ 167,772.15, far above every cap here, so overflow is a
+format error, not a policy question). Times are unsigned 32-bit Unix
+seconds. Identifiers are opaque and carry no personal data: a
+credential id is 128 random bits assigned at provisioning, a payee id
+is the scheme's merchant identifier, never a tax id, phone number or
+account number. `version_type` is 4 bits version, 4 bits object type;
+an unknown version or type is dropped, never best-effort parsed.
+`flags` carries signing profile (E/P, §10), priority (0 essential,
+1 normal) and reserved bits that must be zero. Signatures are 64 bytes
+in both profiles (Ed25519, or ECDSA P-256 as raw r‖s with low-s
+required) and cover every preceding byte of the object plus a
+domain-separation string naming the object type, so a claim can never
+be replayed as an invoice or an acknowledgement. The one mutable field
+in the whole design is Mode A `ttl`, which is therefore **outside** the
+signature and trusted for nothing except stopping loops (§19.2).
+
+### 19.2 Mode A envelope, 276 bytes — and who signs the outside
+
+The payer does not emit a relayable envelope. The terminal does, after
+checking the payer at the till. That is the correction that makes
+signed-only forwarding implementable: relays verify a terminal they
+can have a certificate for, not a citizen they cannot.
+
+Outer header, 43 B + 64 B terminal signature:
+
+| Field | B | Meaning |
+|---|---|---|
+| `version_type` | 1 | version, Mode A |
+| `flags` | 1 | profile, priority |
+| `envelope_id` | 16 | random, generated by the terminal; idempotency and dedup key everywhere |
+| `destination_institution` | 4 | payer's institution, for egress routing |
+| `terminal_id` | 8 | rotating terminal pseudonym (§19.7) |
+| `issued_at` / `expires_at` | 4+4 | terminal trusted time; transport validity (§9) |
+| `policy_id` | 2 | policy bundle in force (§12) |
+| `ttl` | 1 | hops remaining, mutable, unsigned |
+| `length` | 2 | total object length |
+| `terminal_signature` | 64 | over header (except `ttl`) and ciphertext |
+
+Inner instruction, HPKE to the payer's institution: 32 B encapsulated
+key + 121 B plaintext + 16 B tag = 169 B. Plaintext: `version_type` 1,
+`credential_id` 16, `counter` 4, `payee_id` 16, `amount_cents` 3,
+`invoice_hash` 16 (truncated SHA-256 of the terminal-signed invoice,
+which binds amount, payee, challenge and times), `flags` 1,
+`payer_signature` 64. The outer header is the HPKE associated data, so
+ciphertext cannot be moved to another envelope. Total
+43 + 64 + 169 = **276 B**, identical in both signing profiles.
+
+District certificate cache, sized: at §9 density a 10k neighbourhood
+has ~2,610 reported terminals (double-counted, so an upper bound);
+2,610 × 142 B ≈ **370 KB**. A 500k city is ~19 MB, which a terminal or
+gateway can hold and a phone should not be asked to: phones cache their
+district, gateways cache their city, and an envelope whose terminal is
+in no local cache is carried only under the strict unknown-origin quota
+of §19.4. Caches and revocation snapshots synchronise in peacetime and
+are themselves signed, dated objects; a cache older than the policy
+bundle allows downgrades the node to carriage-only.
+
+Counter: the Mode A counter is separate from any purse counter and is
+checked by the institution at settlement, where balance, limits and
+revocation are live facts. A compromised app that can get signatures
+is bounded there, by the account's own limits and by per-signature user
+authentication — Mode A never claims offline enforcement it does not
+need, because nothing is debited until the institution decides.
+
+### 19.3 Invoice, acknowledgement, certificates
+
+**Invoice, 115 B** (terminal to payer, before the payer signs):
+`version_type` 1, `flags` 1, `payee_id` 16, `terminal_id` 8,
+`amount_cents` 3, `challenge` 12 (random, single use), `issued_at` 4,
+`expires_at` 4, `policy_id` 2, `terminal_signature` 64. The payer's
+device displays amount and merchant name from the terminal certificate,
+not from unauthenticated text beside a code. A printed or stuck-on code
+cannot produce a valid invoice, which is the answer to the substituted-
+code fraud that static codes invite (§21.3).
+
+**Acknowledgement, 149 B**: outer `version_type` 1, `flags` 1,
+`envelope_id` 16, `expires_at` 4, `length` 2; HPKE to the terminal,
+32 B encapsulated key + 77 B plaintext (`result` 1 — settled, rejected,
+already settled with the original outcome, expired before presentment;
+`settled_at` 4; `amount_cents` 3; `institution_id` 4; `reason` 1;
+`institution_signature` 64) + 16 B tag. Relays learn that an envelope
+was answered and when, not the answer. Absence of an acknowledgement
+still means state unknown (§3.7); no format can fix that, and this one
+does not pretend to.
+
+**Credential certificate, 137–138 B**: `version_type` 1, `flags` 1,
+`scheme_id` 2, `issuer_id` 4, `credential_id` 16, public key 32 (E) or
+33 (P, compressed), `assurance_tier` 1, `caps_code` 1, `valid_from` 4,
+`valid_until` 4, `purse_cap_cents` 3, `issuer_key_id` 4,
+`issuer_signature` 64. **Terminal certificate, 141–142 B**: the same
+shape with `acquirer_id` 4, `terminal_id` 8, `payee_id` 16 and an
+essentials-eligibility code instead of a purse cap. Issuer and acquirer
+public keys are in the signed policy bundle (§12), which is why no chain
+travels per payment: one signature to a key the terminal already holds.
+The cost of that choice is named: the policy bundle becomes a
+high-value object, its signing ceremony and rollover are scheme-critical
+(§23.4), and a participant joining between bundles waits for the next
+one.
+
+### 19.4 Relay procedure
+
+In order, cheapest first, drop on first failure and count the reason:
+(1) length and version; (2) expiry against local trusted time, with the
+policy clock-skew allowance; (3) dedup by `envelope_id` in a bounded
+seen-set whose retention is at least the maximum transport validity;
+(4) terminal in cache and not revoked in the current snapshot, else
+unknown-origin quota; (5) signature; (6) per-terminal and per-neighbour
+quota, priority 0 preempting priority 1; (7) `ttl` decrement, drop at
+zero. A relay never modifies anything else, never originates an
+acknowledgement, and never holds an envelope past expiry to "help":
+late presentment is rejected by the settlement system (§3.7), so hoarding
+only manufactures ambiguity. Seen-set sizing is not free: a gateway
+seeing 2,000 envelopes/hour for a 4-hour validity holds 8,000 ids
+(~128 KB plus overhead); a city egress seeing 13,000/hour holds ~52,000.
+Trivial for fixed nodes, a real budget line for cheap terminals, and the
+reason validity windows are hours, not days.
+
+### 19.5 Mode B claims and the merchant's verification procedure
+
+**Applet profile, 139 B**: `version_type` 1, `flags` 1, `scheme_id` 2,
+`issuer_id` 4, `credential_id` 16, `load_epoch` 2, `counter` 4,
+`amount_cents` 3, `balance_after_cents` 3, `payee_id` 16,
+`invoice_challenge` 12, `issued_at` 4, `accept_until` 4, `policy_id` 2,
+`assurance_caps_code` 1, `signature` 64. No envelope id field: the id is
+derived from (credential, epoch, counter), so a clone fork collides by
+construction instead of by luck (§11). `balance_after` is what makes a
+fork visible at clearing even when counters were manipulated.
+
+**Limited-use-key profile, 241 B**: token certificate 134 B
+(`version_type` 1, `flags` 1, `scheme_id` 2, `issuer_id` 4, `token_id`
+16, public key 33, `max_amount_cents` 3, `expires_at` 4, `load_epoch` 2,
+`issuer_key_id` 4, `issuer_signature` 64) plus claim 107 B
+(`version_type` 1, `flags` 1, `payee_id` 16, `amount_cents` 3,
+`invoice_challenge` 12, `issued_at` 4, `accept_until` 4, `policy_id` 2,
+`signature` 64, by the single-use key). One token, one payment, amount
+at most the token maximum; the unspent remainder is locked until
+presentment or expiry and then returned. Denominations and their friction
+are §20.3.
+
+First contact adds the credential certificate (139 + 138 = 277 B applet
+bundle), which is why §16.2 specifies multi-frame optical codes or NFC
+for first contact and one static code thereafter.
+
+Merchant verification, in order, with the failure action named. The
+terminal, not the shopkeeper, does this; the shopkeeper sees one of
+three outcomes in plain words.
+
+| # | Check | On failure |
+|---|---|---|
+| 1 | Terminal has trusted time, a valid policy bundle and a revocation snapshot inside the decay table (§10) | Refuse Mode B entirely; offer card/cash. No snapshot, no purse |
+| 2 | Format, version, lengths, reserved bits | Refuse, log |
+| 3 | Certificate signature to a policy-bundle key; validity window; assurance tier allows Mode B | Refuse |
+| 4 | Credential/token not in revocation snapshot | Refuse, log signed evidence |
+| 5 | Claim signature; challenge equals the invoice this terminal just issued, unused | Refuse — this is the replay and substituted-code check |
+| 6 | `payee_id` is this merchant; amount equals the invoice; amount within per-transaction cap for tier and snapshot age | Refuse |
+| 7 | Times: issued within skew, `accept_until` not passed, credential not expired | Refuse |
+| 8 | Counter greater than the last counter seen from this credential at this terminal; claim id not already accepted | Refuse, log signed evidence (possible clone) |
+| 9 | Balance-after consistent with cap and amount; per-payer-per-merchant and merchant category/turnover limits (§10, §21.4) | Refuse or accept a smaller basket, never split to evade a cap |
+| 10 | Append hash-chained audit record with snapshot age (§11), store claim, mark challenge used | If storage fails, refuse: an unrecorded acceptance is unpayable |
+| 11 | Display **conditional** acceptance with the amount and the words the scheme mandates | Never an unqualified "approved" (§11) |
+
+Storage, sized: 10,000 stored claims with audit records at ~300 B is
+~3 MB. A supermarket accepting a 500k city's share of essentials for a
+week is a terminal-storage non-problem and a presentment-queue problem;
+§11's deadlines, not memory, are the constraint. Revocation snapshots
+are the larger object: 100,000 revoked credentials at 16 B is 1.6 MB,
+1 million is 16 MB, before signatures and deltas — so snapshots are
+delta-encoded, regional where the scheme can defend it, and their size
+is a published readiness metric (§15.6), not a surprise.
+
+### 19.6 Fragmentation, reassembly and the quantified derating
+
+Fragment header, 13 B: `version_type` 1, `object_digest` 8 (truncated
+SHA-256 of the whole object), `index` 1, `count` 1, `total_length` 2.
+Reassembly state per digest is bounded (policy: at most N concurrent
+objects per neighbour, expiry with the object, at most two candidate
+payloads per index). Fragments are unauthenticated until the object is
+whole — an attacker who copies a digest can inject junk fragments — so
+the digest is checked on completion, candidates are capped, and a
+neighbour whose fragments repeatedly fail digest or signature is
+quota-cut. That bounds the attack to wasted airtime; it does not
+eliminate it, and §25 keeps it on the list. Retransmission is
+**selective repeat**: the receiver asks for missing indexes with a
+bitmap (13 B header + up to 4 B bitmap), never whole-envelope retry.
+
+Airtime by the manufacturer's published formula (AN1200.13: symbol time
+2^SF/BW, preamble 8 + 4.25 symbols, coded payload blocks; 125 kHz,
+4/5, explicit header, CRC on), maximum frame under the 400 ms dwell,
+and capacity per 8-channel area at 5% useful occupancy (H):
+
+| SF | Max frame | 276 B envelope | 139 B claim | Mode A round trip | Round trips/h |
+|---|---|---|---|---|---|
+| SF7 | 255 B | 2 frags, 0.49 s | 1 frag, 0.25 s | 0.75 s | ~1,900 |
+| SF8 | 138 B | 3 frags, 0.95 s | 2 frags, 0.52 s | 1.50 s | ~960 |
+| SF9 | 66 B | 6 frags, 2.16 s | 3 frags, 1.09 s | 3.29 s | ~440 |
+| SF10 | 24 B | 26 frags, 9.56 s | 13 frags, 4.82 s | 14.7 s | ~100 |
+| SF11 | 0 B usable | 1 B payload ≈ 414 ms | — | — | — |
+| SF12 | 0 B usable | preamble alone 401 ms | — | — | — |
+
+Derating, now calculable: at a hypothesised 10% fragment loss,
+selective repeat costs ~11% more airtime at every SF; whole-envelope
+retry would succeed first-try with probability 0.81 at SF7, 0.53 at SF9
+and 0.065 at SF10, which is the quantitative reason selective repeat is
+specified and SF10 is an essentials trickle, not a transport. Wider
+channels change the table (500 kHz quarters symbol time and loses
+sensitivity and channel count); a deployment must publish its own table
+from the same formula rather than inherit this one. Legal note, stated
+as a reading and not as advice: the 400 ms figure is the average
+occupancy of any one frequency in the hopping rules cited in §24, with
+at least 35 hop channels below 250 kHz; equipment certification decides
+what a given radio may do, and §23 assigns that duty.
+
+### 19.7 What the formats leak
+
+Mode A relays learn envelope id, destination institution, originating
+terminal pseudonym, priority, times and size, and that an
+acknowledgement returned. With a district cache, a local observer can
+often map a pseudonym to a shop even if it rotates daily, because the
+set of shops is small and traffic patterns are distinctive. So the
+honest privacy claim is: **amount, payer and payee are hidden from
+relays; where and when a payment entered the mesh, and which institution
+it was for, are not.** v0.3's "relays are blind" survives only in that
+qualified form, and the README now says so. Mode B claims are readable by
+the accepting merchant by design and linkable within a load epoch (§12);
+the limited-use-key profile is better here, because each token is a
+fresh key, and worse everywhere else (§20.3). Priority 0 itself leaks
+that a payment was essential; no category code travels (§12), and in
+Mode C everything carried is essential, which is the only real fix.
+## 20. Secure element per platform — and the coverage nobody publishes
+
+### 20.1 The distinction v0.3 missed
+
+A hardware keystore and a purse are different machines. The public
+mobile keystore APIs generate a non-extractable key and sign what the
+app presents, under access rules (user authentication, validity,
+sometimes a usage count). They do not hold a balance, do not know what a
+centavo is, and will sign the hundredth claim as happily as the first.
+Atomic decrement requires *code the scheme controls* running inside the
+tamper-resistant boundary — an applet on a card, a SIM/eSIM or an
+embedded secure element — and access to that boundary belongs to whoever
+issued the chip. Published platform documentation (§24) is consistent:
+the open platform's discrete-secure-element keystore class mandates
+P-256 and does not support Curve25519; its trusted environment supports
+more curves; secure-element applets are reached through an access-control
+layer whose rules are stored on the element itself and set by its issuer,
+so a payment scheme needs the chip issuer's cooperation or a trusted
+service manager, per issuer; the closed platform's secure enclave
+exposes P-256 keys to apps and no third-party code or applet path is
+documented. None of that is a defect in those platforms. It is a defect
+in any concept that writes "decremented atomically in the phone's secure
+element" as if the API existed.
+
+### 20.2 The map
+
+| Platform | What can be enforced | Tier (§10) | Who must cooperate |
+|---|---|---|---|
+| Chip card (scheme or inclusion card) | Applet balance, counter, caps, PIN | **T2, full caps** | Card issuer and personalisation bureau; ordinary procurement |
+| Existing bank chip card | Offline authorization parameters already in the chip — issuer credit, not a purse (§22) | Baseline, not Mode B | Issuers, acquirers, card schemes |
+| SIM / eSIM applet | Applet balance and counter, if the operator provisions it | **T2** | Each mobile operator; eSIM profile politics included |
+| Embedded secure element applet | Applet balance and counter | **T2** | Each device maker / chip issuer, or a trusted service manager |
+| Open-platform phone, hardware keystore with hardware-enforced usage-count limit | Single-use keys: the key dies after one signature | **T1, token profile** | Nobody, if attestation proves hardware enforcement on that device |
+| Open-platform phone, TEE or secure-element keystore without that limit | Signing only | **T0: Mode A, no purse** | — |
+| Closed-platform phone | P-256 signing key in the secure enclave; no documented applet or limited-use path | **T0: Mode A, no purse** | The platform owner, if it ever offers an entitlement |
+| POS terminal | Certified terminal key, storage, clock; acceptance and relay, not citizen value | Backbone | Acquirers and terminal certification |
+| Software wallet, rooted or unattested device | Nothing | **No Mode B** | — |
+
+Attestation at provisioning decides the tier, per device, and must check
+the *enforcement*, not the request: on the open platform a usage-count
+limit may be enforced in hardware, only for a count of one, or in
+software, depending on the device (§24), and a software-enforced limit
+is T0 wearing a T1 costume. Scheme rules: tier from attested evidence,
+re-attestation on credential rotation, and a device that cannot prove
+its tier is T0.
+
+### 20.3 Living with tokens (T1)
+
+A R$ 200 purse as single-use tokens needs denominations, for example
+2 × R$ 50 + 2 × R$ 25 + 5 × R$ 10 = 9 tokens (study values). Consequences,
+declared rather than discovered by users: at most nine offline payments
+however small; a R$ 31 basket consumes a R$ 50 token and locks R$ 19
+until presentment or expiry; auto-top-up (§15.4) becomes token
+replenishment and must never reissue against an unreconciled epoch; and
+the user interface must show tokens, not a fake balance that implies
+divisibility. In exchange, each payment uses a fresh key, so claims are
+not linkable by credential at the merchant. This is a workable phone
+purse with cash-like friction. It is not the smooth balance v0.3
+described, and for many people the card in §22 will simply be better.
+
+### 20.4 Coverage: bounds, and the missing denominator
+
+What is public: 167.5 million Brazilians aged 10+ had a mobile phone for
+personal use in 2024 (§9); mobile web traffic in Brazil was roughly
+four-fifths open-platform and one-fifth closed-platform in late 2026
+(page views, not devices, §24); a 2026 peer-reviewed study of Android
+key storage, citing 2023 estimates, puts some form of secure element in
+about 45% of Android devices and 96% of the closed platform's phones
+globally — presence of a chip, not scheme access to it, and not Brazil;
+477 million active cards were reported at the end of 2025 (253.8 million
+credit, 159.7 million debit, 63.6 million prepaid; cards, not people,
+§24). What is **not** public, and was not found in any auditable source:
+the share of the active Brazilian phone base with hardware-enforced
+limited-use keys, with an accessible embedded secure element, with NFC,
+or by keystore security level; the share of Brazilian chip cards whose
+offline parameters are enabled rather than online-only; and terminal
+updatability by model. Those numbers live with operators, issuers,
+acquirers and device makers.
+
+Therefore this document does **not** claim a Mode B coverage percentage,
+and the slice "secure element per platform and real coverage" stays
+open in §26: the map is done, the real coverage is a measurement only
+the industry can run. The measurement is specified so it cannot be
+fudged: a provisioning census in the institutions' own apps (attested
+tier, platform, NFC, OS version, by region and income band, aggregate
+only), an issuer census of chip offline parameters, and an acquirer
+census of terminal models, all published with denominators before any
+launch claim. Planning until then uses the pessimistic reading: **the
+card is the universal offline instrument; the phone purse is a bonus
+for the subset that can prove T1 or T2.**
+
+## 21. Unmodelled settings and adversaries, modelled
+
+### 21.1 Rural and low density: the mesh mostly does not exist there
+
+12.6% of Brazilians lived in rural areas in the 2022 census (25.6
+million people), and in 2024 only 65.8% of rural households had a mobile
+network for internet or telephony, against 95.3% urban (§24) — so rural
+is both where connectivity fails most and where a mesh has least to work
+with. Percolation (§18.2) at rural densities, nodes needed per km² as a
+share of inhabitants:
+
+| Density | r = 100 m | r = 300 m | r = 1 km | r = 3 km |
+|---|---|---|---|---|
+| 5/km² | 2,865% | 318% | 29% | 3% |
+| 20/km² | 716% | 80% | 7% | 1% |
+| 100/km² (small town) | 143% | 16% | 1.4% | 0.2% |
+| 5,000/km² (urban, §18) | 3% | 0.3% | — | — |
+
+Reading: below small-town density there is no phone mesh at any
+participation rate, and pretending otherwise would spend rural money on
+an urban toy. The rural design is therefore different in kind, not in
+parameters: **(i)** the offline card and purse card first (§22), because
+acceptance is local and needs no neighbour; **(ii)** fixed long links
+between known points — merchant, cooperative, health post, municipal
+building, tower site — where 1–3 km hops with height and directional
+antennas are engineering, not percolation, and where SF9/SF10 trickle
+(§19.6) matches rural essential volume (a 2,000-person settlement's
+central essential peak is ~51/hour, inside one SF10 area); **(iii)**
+scheduled carriage, because rural life already has it — the bus, the
+milk route, the agent who goes to town — with envelopes and stored claims
+moving on timetables the scheme maps in peacetime (§18.3); **(iv)**
+longer acceptance windows and presentment deadlines by policy bundle for
+declared isolation-prone areas, priced in the guarantee fund instead of
+denied; **(v)** power as the first dependency: a gateway or terminal
+without days of backup power is decoration (§17, §23). Satellite backhaul
+at a municipal point, where a country chooses to pay for it, beats any
+amount of mesh cleverness at 5 people per km², and §22 says so in the
+comparison.
+
+### 21.2 Accessibility and people who cannot use a smartphone flow
+
+14.4 million Brazilians aged 2+ had a disability in the 2022 census
+(7.3%; 27.5% among those 70+), illiteracy was 7.0% at 15+ and 20.3% at
+65+, and 19.1 million people aged 10+ had no mobile phone in 2025, most
+commonly because they did not know how to use one (§24). A contingency
+instrument that requires reading a phone screen under stress excludes
+exactly the people a crisis hits hardest. Requirements, not aspirations:
+the card-plus-PIN path is complete on its own, with no phone, no app and
+no literacy in menus; terminals with tactile keys and a marked 5, audio
+confirmation of amount and outcome through a headphone or speaker at the
+user's choice, high contrast and large type, following Brazil's inclusion
+law (Law 13,146/2015) and the bank-terminal accessibility standard
+ABNT NBR 15250 (§24); amount spoken **before** PIN entry, because a PIN
+entered against an unseen amount is the classic fraud against blind
+customers; no time-limited code as the only path; plain-language
+conditional-acceptance wording tested with users, including older and
+low-literacy users, in exercises (§15.5); a human agent path for loading,
+unloading and disputes; and readiness metrics (§15.6) split so exclusion
+cannot hide in an average. Biometrics may be offered, never required:
+fingers, faces and sensors fail in rain, age, manual work and disaster.
+
+### 21.3 The fake merchant
+
+Three different animals. **(a) Substituted code / impostor till:** solved
+in the format — the invoice is terminal-signed and the payer's device or
+card terminal shows the certified merchant name and amount (§19.3); a
+sticker cannot sign. Residual: a payer who does not look, which is why
+the amount is also spoken (§21.2). **(b) Real terminal, fake business:**
+a merchant enrolled to harvest offline claims for goods that do not
+exist. Offline, no one can distinguish a sale from a story; the defences
+are enrolment quality, category/turnover limits (§10) set from peacetime
+turnover rather than declarations, per-payer-per-merchant limits,
+aggregate fund limits per event/region/cluster, delayed and partial
+release for merchants whose offline volume is wildly above their
+peacetime baseline, and personal liability of the enrolled merchant and
+its acquirer (§23.3). Sizing the temptation: a fake essential merchant
+capped at, say, R$ 20,000 of offline acceptance per episode (H) needs 400
+maximum claims or 100 colluding purses at R$ 200 to reach it — possible
+for organised fraud, expensive in identities, and visible at clearing as
+a cluster. **(c) Stolen terminal:** terminal keys in certified hardware,
+PIN or operator authentication to open offline acceptance, revocation in
+the next snapshot, and caps that assume the snapshot is stale. Declared
+residual: offline acceptance always pays some fraud; the design goal is
+that it is bounded, attributable and priced, never zero.
+
+### 21.4 Organised fraud at scale
+
+The unit of fraud is the identity, not the envelope. Caps per credential
+are only as strong as provisioning: if one person can obtain many
+credentials across institutions, blast radius multiplies (§15.4 named
+the tension and chose per-credential hardware caps plus person-level
+limits at provisioning, residual declared). Attack arithmetic, with
+hypotheses labelled: 10,000 fraudulently obtained purses at R$ 200 is
+R$ 2 million of loaded value — but loaded value is the fraudster's own
+money unless the load itself was fraudulent, which is the deep advantage
+of pre-funding over issuer credit (§22): stealing a purse requires
+stealing the load, the device or the identity *with* balance. The
+profitable attacks are therefore (i) fraudulent loads from compromised
+accounts, bounded by account limits, cooling periods and attested-device
+rules (§15.4); (ii) clone forks, bounded by caps and detected at clearing
+(§11); (iii) colluding merchant clusters (§21.3); (iv) crisis-timed
+social engineering, answered by the rule that the scheme never asks by
+message, link or call (§15.7); and (v) insider or issuer-side
+provisioning fraud, which no envelope format fixes and which belongs to
+supervision, audit and risk-adjusted fund contributions (§15.3).
+Systemic secure-element compromise remains not fund-coverable: cap decay,
+Mode B suspension by signed policy, and the card baseline (§11, §22).
+A scheme that cannot suspend its own purse in a day should not issue one.
+
+### 21.5 The fake egress point
+
+A node that advertises connectivity it does not have — to harvest
+envelopes, to black-hole a district, or to learn metadata. Defences:
+egress is a *role with a certificate*, not a claim (§23); envelopes are
+encrypted to the institution, so harvesting yields metadata and delay,
+not money; nodes keep copies until acknowledgement or expiry and send by
+more than one path where quota allows, because idempotency makes
+duplicate delivery safe (§3.7) — the cheapest anti-black-hole measure in
+the design; egress reputation is measured in peacetime exercises and in
+acknowledgement rates, and a gateway whose acknowledgements stop is
+routed around automatically; acknowledgements are institution-signed, so
+a fake egress cannot forge success, only silence; and silence already has
+a defined meaning — state unknown, goods release is priced merchant risk
+(§3.7). Residual: a fake egress in a clean-circle outage (§18.3) can
+still waste the checkout deadline and collect metadata about a district.
+That is a reason for certified gateways and short decision deadlines, not
+a solvable cryptographic problem.
+
+### 21.6 Settings still not modelled, declared
+
+Islands and riverine communities with boat timetables, mining and
+offshore sites, prisons, hospitals under evacuation, cross-border
+shopping, and a currency or redenomination change during an episode.
+Each changes deadlines, caps or carriage, none changes the formats; they
+are policy-bundle profiles a real operator would write with the people
+who live there, and this concept does not fake that knowledge.
+## 22. The simpler alternative, quantified — and where it wins
+
+This is the section the concept most owed. The strongest rival is not
+another mesh. It is the card already in people's wallets, configured to
+approve offline within limits, as Sweden, Norway, Denmark and Estonia
+have now done in production or live exercise (§13, §24). v0.3 even
+mislabelled it "pre-funded cards": the Nordic pattern is **deferred
+authorization on issuer credit** — the chip and terminal decide locally
+under a floor limit and accumulated chip limits, the issuer learns later
+and bears the risk. That difference is the whole comparison.
+
+### 22.1 The rivals, specified on the same denominators
+
+Same country, same denominators as §9/§15/§18: 213 million inhabitants,
+~80 billion Pix transactions in 2025, person-to-business ~0.44 per
+inhabitant per day, median person-to-business Pix R$ 25, 76% of
+person-to-business Pix up to R$ 60 in 2025 (§24), essential fraction
+f = 0.35 central (H), essential peaks 257/hour (10k), 12,833/hour (500k),
+128,333/hour (5M).
+
+- **S-Credit (the Nordic pattern, Brazilian study values).** Physical
+  chip card plus PIN at essential merchants; floor limit **R$ 100 per
+  transaction** (H: above the R$ 60 that already covers 76% of
+  person-to-business Pix, below a weekly shop for a large household);
+  accumulated offline chip limit **R$ 300** since the last online
+  transaction (H: twelve median transactions, the local analogue of
+  Sweden's "one week of essential purchases"); terminal storage 7 days;
+  issuer bears offline credit losses within the rules; contactless not
+  assumed, because the exercised systems required card plus PIN;
+  inclusion prepaid card tranche as in §15.5 for people no issuer will
+  assess. No mesh, no purse, no float, no new citizen behaviour beyond
+  carrying the card and remembering the PIN.
+- **S-Prepaid.** The Mode B purse card of §19/§20, terminals that accept
+  it, deferred clearing and guarantee fund — and no mesh at all.
+- **Pix Mesh full.** §15 as costed: Mode A + Mode B + Mode C, gateways,
+  inclusion cards.
+- **Mode A incremental.** S-Credit as the offline baseline, plus only
+  mesh transport to live settlement. This is the honest price of the
+  differential §13 claimed, separated from the purse.
+
+Cash acceptance and hardened physical points (Ukraine, §13) belong under
+all four and are not in the table; §15.1.5 already showed cash insurance
+is not free, and no option here survives a long power failure without it.
+
+### 22.2 Cost, same arithmetic as §15.2
+
+Hypotheses with bases, central scenario; the ranges matter more than the
+points. S-Credit build: scheme/operator R$ 40 M (rules, certification,
+exercises — no new clearing module, card clearing exists), issuers
+R$ 150 M (chip parameters, issuer scripts, risk and dispute handling
+across stacks), acquirers/terminals R$ 60 M (the same firmware line as
+§15.2), accelerated card reissue 5 million × R$ 20 = R$ 100 M (H: most
+cards converge through natural reissue; the high scenario is where that
+assumption dies), inclusion cards R$ 200 M (identical tranche to §15.2,
+so inclusion is not used to rig the comparison), communication and
+exercises R$ 60 M. Recurring R$ 130 M/yr including expected ordinary
+offline losses and administration (H).
+
+| Option | One-off | Recurring/yr | System all-in/yr | Float cost/yr | Total social/yr | Per inhabitant/yr |
+|---|---|---|---|---|---|---|
+| S-Credit, low | R$ 240 M | R$ 60 M | R$ 84 M | 0 | R$ 84 M | **R$ 0.39** |
+| **S-Credit, central** | **R$ 610 M** | **R$ 130 M** | **R$ 191 M** | **0** | **R$ 191 M** | **R$ 0.90** |
+| S-Credit, high | R$ 2,000 M | R$ 300 M | R$ 500 M | 0 | R$ 500 M | R$ 2.35 |
+| S-Prepaid, central | R$ 670 M | R$ 175 M | R$ 242 M | R$ 600 M | R$ 842 M | R$ 3.95 |
+| Pix Mesh full, central (§15) | R$ 780 M | R$ 195 M | R$ 273 M | R$ 600 M | R$ 873 M | R$ 4.10 |
+| Mode A incremental over S-Credit | R$ 280 M | R$ 70 M | R$ 98 M | 0 | R$ 98 M | R$ 0.46 |
+
+S-Prepaid central is §15.2 without gateways and mesh transport
+(centre R$ 70 M, participants R$ 280 M, terminals R$ 60 M, inclusion
+cards R$ 200 M, communication R$ 60 M; recurring R$ 175 M/yr). Mode A
+incremental is transport only (centre R$ 40 M, participants R$ 150 M,
+terminal relay firmware R$ 40 M, gateways R$ 30 M, communication
+R$ 20 M; recurring R$ 70 M/yr) — no purse, no float, no guarantee fund
+for offline value, because the card baseline already carries that risk.
+
+The high S-Credit scenario is not decoration: if most Brazilian chip
+cards are configured online-only and parameters cannot be changed by
+issuer script, accelerated reissue of 50 million cards at the §15.2
+hypothesis of R$ 20 delivered is R$ 1 billion on its own, and nobody
+publishes the enabled share (§20.4). Sweden expected no extensive costs
+because its chips already did this (§15.1.3); Brazil cannot borrow that
+sentence until its issuers answer the census in §20.4. Even so, the
+structural result survives every scenario: **the float is the
+difference.** A pre-funded purse for 60 million people costs about
+R$ 600 M/yr of citizens' money sitting still (H, §15.2); issuer credit
+costs the citizen nothing in peacetime and bills the issuer for the
+episodes that actually happen.
+
+### 22.3 Service, caps and loss on the same episodes
+
+Caps against real baskets: R$ 100 per transaction covers at least the
+76% of person-to-business Pix that are up to R$ 60, and more; the purse's
+R$ 50 cap covers somewhere between 50% and 76% (the public distribution
+does not give the exact share, §24). Accumulated value: R$ 300 of chip
+credit is twelve median transactions, against four for the R$ 100
+default purse and eight at the R$ 200 cap — and the card refills itself
+at the next online transaction, with no auto-top-up, no consent flow and
+no empty-purse failure for a person who had no balance on the wrong day.
+Duration: both are bounded by accumulated caps and 7-day-class storage,
+not by communications; neither is a second week of normal life.
+
+Exposure is where pre-funding answers back. S-Credit's gross ceiling, at
+a hypothesised 80 million eligible holders × R$ 300, is **R$ 24 billion**
+of issuer credit that can be spent with no live balance check — a ceiling,
+not an expected loss. Episode arithmetic keeps it honest: a 500k city
+for 7 days at f = 0.35 is ~539,000 essential transactions, R$ 13.5 M at
+the R$ 25 median or R$ 27 M at a hypothesised R$ 50 average essential
+basket; uncollectible shares of 0.5% / 2% / 5% (H) are R$ 0.07–0.13 M /
+R$ 0.27–0.54 M / R$ 0.67–1.35 M for that city-week. A 5M capital for a
+week is ten times that. Those are insurable, priceable losses — unless
+fraud organises against the ceiling rather than the episode, which is
+why accumulated chip limits, PIN, essential-merchant scope and issuer
+risk ownership are not optional details. The purse's corresponding
+ceiling is the R$ 6 billion float (H), which is the holders' own money;
+its fraud problem is smaller and its peacetime cost is larger. That
+trade, stated plainly, is the decision a society is actually making.
+
+Capacity: S-Credit and S-Prepaid have no transport capacity problem at
+all. Acceptance is local, storage is megabytes (§19.5), and the essential
+peak of a capital is absorbed by its tills in parallel. Every percolation
+table, gateway count and jamming budget in this document is a cost the
+simple alternative does not pay. What it cannot do is settle: the
+merchant holds claims, the citizen's accumulated limit only shrinks, and
+nobody learns anything until connectivity returns.
+
+### 22.4 Scenario verdicts
+
+| Scenario | Winner | Why |
+|---|---|---|
+| Merchant offline, connectivity sprinkled nearby, core up | **Mode A** | Live settlement, account limits instead of offline caps, acknowledgement, limits refill. The one topology the mesh was invented for (§13, §18.3) |
+| Total isolation, urban, 1–7 days | **S-Credit** | Bigger accumulated value, no preload, card plus PIN, no participation rate to pray for |
+| Settlement core down | **S-Credit** | The mesh queues with integrity and settles nothing; the card was never going to settle live anyway |
+| Power failure | **Cash**, then whoever has batteries | Terminals die for everyone (§17); the Iberian blackout cut in-person card spending ~41–42% with cores alive (§24) |
+| Dense jamming / hybrid war, radio denied | **S-Credit / contact card** | A contact chip has no radio to jam (§16.3). Mode B acceptance also survives; Mode A liveness does not |
+| Rural, chronic no signal | **Card + scheduled carriage**, fixed links where volume justifies | No phone mesh exists at rural density (§21.1) |
+| Prolonged, beyond caps and storage | **Neither** | Cash, hardened points, rationing, restoration. Any other claim is sales |
+| Phone-only customer, no card carried | **Mode A**, if sprinkled | Estonia's exercise found exactly these people unable to pay (§13); in total isolation they still cannot, unless T1/T2 (§20) |
+| No credit assessment, no account, benefit recipient | **Prepaid / inclusion card** | Issuer credit excludes by design; pre-funding with a social-policy load does not (§15.4) |
+| Organised fraud against the ceiling | **Prepaid** | Own money, bounded load; credit must defend R$ 24 billion of ceiling (H) |
+| Peacetime no-signal commerce | **Card**, mostly | It already works at the till; Mode A adds live settlement where a neighbour has signal |
+
+Score, without flinching: the simple alternative wins or ties most of
+the table, including the war rows this concept was born from. The mesh
+wins one topology outright and one customer segment conditionally.
+
+### 22.5 Does the incremental mesh pay? Break-even, honestly
+
+Mode A incremental over S-Credit is ~R$ 98 M/yr central (H). What it can
+rescue is not all essential trade — the card already carries most of it —
+but the slice the card cannot: transactions above floor or accumulated
+limits, phone-only customers, exhausted chips, merchants who need
+settlement certainty to release goods. Hypothesise that slice at 10–30%
+of essential value in sprinkled-connectivity outages (H, unmeasured; the
+§18.4 exercise and real incident data are how a country would learn it).
+A 500k city-day of essentials is R$ 1.9–3.9 M gross (§22.3 arithmetic),
+so the rescued slice is roughly R$ 0.2–1.2 M per city-day. Equalling
+R$ 98 M/yr then needs on the order of **80–500 such city-days a year** —
+and gross trade is not social benefit: much of it is delayed rather than
+destroyed, and the benefit is the avoided loss, the medicine obtained,
+the queue that did not become a crowd. **On expected retail value in a
+normal year, the incremental mesh probably does not pay.** It pays, if it
+pays, as insurance priced by a country that expects systematic attack on
+payment communications, frequent partial outages, or a phone-only
+population it refuses to abandon — and as peacetime infrastructure in
+no-signal places only where the card demonstrably falls short. A country
+with rare outages, high card carrying and no war on its horizon should
+build S-Credit, keep cash alive, and stop.
+
+### 22.6 Thesis, adjusted
+
+1. **First, everywhere:** offline chip cards on issuer credit for
+   essentials, cash acceptance, hardened points, exercises. This concept
+   now recommends its rival as step one, and the README says so.
+2. **Second, for inclusion and bounded loss:** the prepaid purse card
+   (T2), social-policy load decided as social policy, phone tokens (T1)
+   where devices prove them.
+3. **Third, only where the topology and the threat justify it:** Mode A
+   mesh transport, beginning with the §18.4 measurement exercise and a
+   fixed backbone in isolation-prone districts, re-scoped or abandoned
+   in urban forms where participation × range does not close.
+4. **Never:** a phone purse promised on a signing key (§20), a mesh sold
+   as a substitute for cards and cash, or coverage percentages nobody
+   measured.
+
+What remains distinctive is narrower and, for that reason, defensible:
+no production system in §13 transports the payment order through relays that cannot read it to live settlement as the planned degraded mode of a national
+instant rail. Narrower is not nothing. In hybrid war, partial
+connectivity is not a corner case — it is what systematic attack
+produces, district by district, day after day — but that sentence is a
+threat assessment a country must make for itself, not a number this
+document can supply.
+## 23. Governance of the gateway layer
+
+### 23.1 Three kinds of node, three legal shapes
+
+**Voluntary relays** (phones, shop routers) forward opaque envelopes
+under scheme rules and the owner's consent; they hold no citizen value,
+make no acceptance decision and must have a statutory safe harbour for
+good-faith forwarding, or no sane person or shop will relay. **Accepting
+terminals** are already regulated through acquirers and terminal
+certification; offline acceptance is an acquirer obligation with merchant
+liability as in §21.3. **Fixed gateways and egress points** are the new
+object: certified, identified, sited, powered, audited — public
+furniture with a named operator, never an anonymous box that claims to
+have connectivity (§21.5). A country that will not legislate the safe
+harbour and the gateway duty should build §22's card and stop there.
+
+### 23.2 Who may run a gateway, and under what duties
+
+Eligible operators, in order of preference: civil defence and
+municipalities at public points; participants and acquirers under scheme
+obligation in isolation-prone districts; cooperatives, universities and
+essential retailers under contract; private volunteers only as relays,
+never as certified egress. Duties: certified equipment and antenna as
+homologated (in Brazil, restricted-radiation equipment needs
+certification, has no right to protection from interference and may not
+cause it — Anatel Resolution 680/2017 and Ato 14448/2017, §24; a gateway
+is therefore a guest in unlicensed spectrum and must be engineered like
+one, with channel agility and no assumption of a quiet band); backup
+power sized in days with tested fuel or battery rotation; trusted time;
+signed software and policy bundles only; no logging of envelope contents
+and minimum metadata retention (§12), with the metadata that does exist
+(§19.7) treated as personal data under the applicable privacy law;
+physical security proportionate to a device whose theft yields metadata
+and denial, not money; published availability; and participation in
+exercises. Consumer protection is mostly negative and must be explicit:
+a gateway never charges a citizen, never displays an outcome, never
+holds value and never becomes the address for a dispute — the
+institution and the scheme are.
+
+### 23.3 Authentication, audit, removal, liability
+
+Each gateway holds a scheme certificate in certified hardware, short-lived
+and renewed online; egress advertisements are signed and dated, and nodes
+prefer gateways whose acknowledgements actually return (§21.5). Audit is
+continuous and boring: signed counters of envelopes received, forwarded,
+expired and dropped by reason, clock quality, snapshot and cache age,
+power state — presented when connectivity allows and compared against
+neighbours' counters, because a black hole is visible in arithmetic
+before it is visible in complaints. Removal has three speeds: automatic
+routing-around on failed acknowledgements, scheme suspension by signed
+policy for misbehaviour or stale state, and revocation in the next
+snapshot for compromise; reinstatement requires re-attestation, not an
+apology. Liability follows control: the operator answers for availability
+and metadata duties it contracted for, with service credits and removal
+rather than open-ended payment liability it cannot price; the scheme and
+participants answer for settlement, caps and the guarantee fund (§15.3);
+nobody may contract out of the state-unknown rule (§3.7) by calling a
+queued envelope paid.
+
+### 23.4 Keys, bundles and the peacetime bill
+
+The policy bundle (§12, §19.3) carries participant keys, caps, decay
+tables and activation triggers, so its signing is a ceremony with
+multiple custodians, offline root material, published hashes and a
+rollover rehearsed before it is needed; a bundle that cannot be verified
+offline by a cheap terminal is a press release. Gateway operation in
+peacetime is paid as §15.3.4 decided — the state, through civil defence
+and municipal budgets, with participant obligation where the scheme
+imposes it — at the §15.2 scale of thousands of gateways, not a national
+network build. The honest peacetime problem is not money, it is attention:
+batteries, antennas, certificates and siting permissions decay quietly,
+so readiness (§15.6) publishes gateway availability by district and an
+exercise that finds a dead gateway is a success, not an embarrassment to
+be edited out.
+
+## 24. Auditable sources for §9–§14 and §19–§23
+
+Every number in those sections is one of three things: sourced below,
+arithmetic shown in place from sourced inputs, or a declared hypothesis
+(H). Claims that could not be traced were withdrawn or demoted, and are
+listed at the end so the correction is auditable too. Accessed
+2026-12-17 unless dated.
+
+**Brazil, payments and population**
+
+- Pix 2025: 79.8 billion transactions, R$ 35.36 trillion, 43%
+  person-to-business, medians R$ 50 person-to-person and R$ 25
+  person-to-business, 926 participants, 76% of person-to-business up to
+  R$ 60 — BCB Pix management report and payment statistics as reported:
+  https://www.fintechbits.net/pix-instant-payments-six-years ;
+  https://tranzify.tech/en/payment-methods/pix/br/ ;
+  https://thedecisionpattern.com/market/digital-payments-brazil
+- Daily record 330.5 million transactions, 4 Dec 2026, BCB figures:
+  https://borainvestir.b3.com.br/noticias/pix-bate-recorde-e-supera-330-milhoes-de-transacoes-em-um-dia/
+- Retail payments H2 2025: Pix 54.7% of transactions; active cards
+  253.8 M credit, 159.7 M debit, 63.6 M prepaid; BCB statistics:
+  https://finsidersbrasil.com.br/pagamentos/pix-domina-pagamentos-no-2o-semestre-de-2025-ted-e-cartoes-tambem-avancam/
+- 55.6 million POS terminals Q2 2026, BCB open data as compiled Nov 2026:
+  https://filemanager-cdn.mziq.com/published/fd2370f5-c12d-4b94-ad5c-9fde3c8c1944/0d01a125-71ab-409f-a1f7-e43a1579d4ac
+- IBGE PNAD Contínua 2024: 88.9% of those 10+ with a mobile phone
+  (167.5 M), 89.1% internet use 10+, rural households 65.8% with mobile
+  network vs 95.3% urban:
+  https://educa.ibge.gov.br/jovens/materias-especiais/23125-quase-90-dos-brasileiros-acima-dos-10-anos-possuem-celular.html ;
+  https://agenciadenoticias.ibge.gov.br/en/agencia-news/2184-news-agency/news/44050-internet-is-present-in-74-9-million-households-in-brazil ;
+  2025 update, 19.1 M aged 10+ without a phone:
+  https://teletime.com.br/02/07/2026/usuarios-internet-brasil-ultrapassa-90/
+- Census 2022: rural 25.6 M (12.6%); disability 14.4 M aged 2+ (7.3%):
+  https://www.ipeadata.gov.br/series/POPRU ;
+  https://agenciadenoticias.ibge.gov.br/agencia-noticias/2012-agencia-de-noticias/noticias/48091-desigualdades-afetam-acesso-a-espacos-participacao-e-direitos-das-pessoas-com-deficiencia
+- Inclusion law and terminal accessibility standard (Law 13,146/2015;
+  ABNT NBR 15250:2005):
+  https://www2.cnmp.mp.br/portal/images/Comissoes/DireitosFundamentais/Acessibilidade/NBR_15250-2005_Caixa_Auto_Atendimento.pdf
+- Spectrum: Anatel Ato 14448/2017 (915–928 MHz hopping, 0.4 s average
+  occupancy, 35 channels below 250 kHz) and Resolution 680/2017
+  (restricted radiation, certification, no interference protection):
+  https://informacoes.anatel.gov.br/legislacao/atos-de-certificacao-de-produtos/2017/1139-ato-14448 ;
+  https://informacoes.anatel.gov.br/legislacao/resolucoes/2017/936-resolucao-680
+
+**Cryptography, radios, platforms**
+
+- HPKE, RFC 9180 (X25519 encapsulation 32 B, P-256 65 B, tags 16 B):
+  https://www.rfc-editor.org/rfc/rfc9180.txt
+- LoRa airtime formula, AN1200.13 / radio datasheet equations:
+  https://www.avionicstoolbox.com/tools/lora-airtime ;
+  https://www.meshsonar.com/how-we-ping
+- Open-platform keystore: discrete secure element mandates P-256, no
+  Curve25519; trusted environment curves; usage-count limits may be
+  hardware, single-use only, or software enforced:
+  https://android.googlesource.com/platform/hardware/interfaces/+/refs/heads/main/security/keymint/aidl/android/hardware/security/keymint/IKeyMintDevice.aidl ;
+  https://learn.microsoft.com/en-us/dotnet/api/android.security.keystore.keygenparameterspec.builder.setmaxusagecount?view=net-android-35.0
+- Secure-element applet access is controlled by rules on the element,
+  set by its issuer; trusted service management:
+  https://www.switchesim.com/blogs/switch-esim-adapter-blog/omapi-telephony-api-and-card-readers-how-esim-adapters-talk-to-your-phone ;
+  http://github.com:443/BSI-Bund/TSMS
+- Closed-platform secure enclave: P-256 keys only, generated inside,
+  no import: https://developer.apple.com/documentation/security/protecting-keys-with-the-secure-enclave
+- Secure-element presence estimates and key-storage study (2026,
+  citing 2023): https://crysp.petsymposium.org/popets/2026/popets-2026-0079.pdf
+- Brazil mobile OS web-traffic share, late 2026 (page views, not devices):
+  https://appy.to/blog/iphone-android-huawei-share-by-country
+- Offline CBDC security literature (secure hardware against
+  double-spending, wallet integrity): https://arxiv.org/html/2512.10636 ;
+  https://lars.hupel.info/pub/offline.pdf
+- EMV offline authorization: floor limit, velocity, accumulated limits,
+  offline PIN: https://www.offlineprotocol.com/learning/offline-auth/how-do-offline-payments-work
+
+**World comparison (§13) and episodes**
+
+- Sweden: Riksbank memo 3 Oct 2025 and 1 July 2026 press release
+  (SEK 2,000 floor, one-week accumulated chip limit, 7-day storage,
+  card plus PIN): https://www.riksbank.se/globalassets/media/nyheter--pressmeddelanden/pressmeddelanden/2025/251003/memo---increased-possibilities-to-make-offline-card-payments-in-sweden.pdf ;
+  https://www.riksbank.se/en-gb/press-and-published/notices-and-press-releases/press-releases/2026/offline-card-payments--the-options-are-now-expanding
+- Norway 6 h / 7 days, Denmark DKK 20,000 accumulated and week-long
+  contingency: https://www.nationalbanken.dk/media/gdlhtpyk/payments-in-the-nordics.pdf ;
+  https://www.nationalbanken.dk/en/news-and-knowledge/publications-and-speeches/other-publications/2026/status-of-the-card-payment-contingency-measure-in-denmark
+- Estonia live exercise, June 2026, phone-only customers unable to pay:
+  https://www.eestipank.ee/en/press/eesti-pank-and-large-supermarket-chains-ran-exercise-making-card-payments-when-there-no-network-11062026
+- Digital euro: offline secure chip, pilot H2 2027, ~€3,000 holding
+  limit in discussion: https://www.fintechpro.com/news/eu-digital-euro-agreement-december-2026
+- e-CNY wallet tiers (not offline limits), dual-offline hard wallets:
+  https://www.ie.ufrj.br/images/IE/TDS/2025/TD_IE_002_2025_TIGRE_PAULA.pdf
+- UPI Lite X ₹500 / ₹2,000 / ₹4,000, reconnect within 4 days:
+  https://www.ujjivansfb.bank.in/banking-blogs/banking-services/upi-lite-litex-vs-regular-upi-guide
+- Sand Dollar holding tiers B$500/B$8,000, preset-value offline:
+  https://thedocs.worldbank.org/en/doc/5dc5a8437b29d0b76590104bdd163127-0280032025/original/John-Kiff-Retail-CBDC-Landscape-MENA-Conference.pdf
+- Ukraine Power Banking, ~2,400 branches: http://constituency2016.bank.gov.ua/en/news/all/mapa-viddilen-mereji-power-banking-teper-u-diyi
+- Iberian blackout 28 Apr 2025, in-person card spending −41–42%, ECB
+  Economic Bulletin 6/2025:
+  https://www.ecb.europa.eu/press/economic-bulletin/articles/2025/html/ecb.ebart202506_02~1a773e2ca3.en.html
+- Taiwan: financial-war dual-offline debate; central bank April 2026,
+  no urgent retail CBDC: https://service.tabf.org.tw/TTB/Article/ArticleEn?aID=590 ;
+  https://www.legal500.com/guides/chapter/taiwan-blockchain-crypto-assets/?export-pdf
+
+**Hypotheses, labelled in place and collected here:** essential fraction
+f and peak shape (§9, §18.1); local mesh derated capacity (§9); LoRa
+useful occupancy 5–10% and fragment loss 10% (§19.6); neighbourhood area,
+effective ranges, clustering derating, robust mean degree 8, hop progress
+(§18); caps, decay tables, deadlines and study values (§10–§12, §19,
+§22.1); loss-model compromise scenarios (§11) and uncollectible shares
+(§22.3); all unit costs, stack counts, float size and opportunity cost
+(§15, §22.2); eligible card holders 80 M and rescued slice 10–30%
+(§22.3, §22.5); fake-merchant cap example (§21.3). A hypothesis with a
+stated basis is an invitation to measure; none may be quoted as a finding.
+
+**Withdrawn or corrected in v0.4:** NFC use ~64% of smartphone owners (no
+auditable series found); smartphone internet 84% applied to all
+inhabitants (replaced by IBGE denominators, §9); essential fraction
+"grounded" in retail shares (it is a hypothesis); 1% LoRa duty cycle and
+all SF11/SF12 capacities at 125 kHz in this jurisdiction (§5); LoRa
+capacities without fragmentation or acknowledgements (§18.1); holding
+limits quoted as offline limits for the digital euro, e-CNY and Sand
+Dollar (§13); Ghana pilot participant count (not traced to an auditable
+source); "14.3 million shared terminals" (not traced); atomic purse
+decrement in an ordinary phone secure element (§20); relay verification
+of payer institution signatures (§19.2); unqualified "relays are blind"
+(§19.7); "state-unknown rule (§3.7), reconciliation" in the threat table, which contradicted
+§3.7; Sweden described as pre-funded in the v0.3 open items (§22).
+
+## 25. Adversarial pass on v0.4
+
+- **"You have talked yourself out of your own project."** Partly, and on
+  purpose. What survives is a narrower claim with a named topology, a
+  price and a measurement that could kill it (§18.4, §22.5). A concept
+  repository that only ever confirms itself is worth less than one that
+  publishes the comparison it loses.
+- **"The card census could destroy S-Credit's central scenario."** Yes:
+  online-only chips, terminals that cannot store and forward, or card
+  scheme rules that will not move could push Brazil to the high scenario
+  or beyond, and the prepaid card then becomes the baseline. That is an
+  argument for running the §20.4 census first, not for assuming either
+  answer.
+- **"Terminal-signed outer headers make the terminal a censor."** A
+  terminal can refuse to emit, delay, or learn metadata about its own
+  customers — as it already can in normal payments. It cannot alter the
+  payer instruction, forge an acknowledgement or debit anyone. The
+  residual is local denial and metadata, mitigated by many terminals,
+  carriage and the card.
+- **"Fragment injection wastes the narrow bridge."** True and bounded
+  only by candidate caps, quotas and neighbour reputation (§19.6).
+  Authenticated fragments would cost bytes the SF9 frame does not have;
+  a deployment under real attack may choose fewer, larger, signed
+  objects at SF7 and abandon SF9 volume. Declared, not solved.
+- **"Tokens are a user-experience failure."** Often, yes (§20.3). They
+  are specified because they are what phone hardware can enforce, not
+  because anyone should prefer them to a card.
+- **"Your costs are still invented."** The unit costs are hypotheses and
+  the ranges span a factor of five (§15.7, §22.2). The conclusions used
+  are structural — float dominates, acceptance is parallel, transport is
+  the scarce thing — and each is stated with the scenario that would
+  break it.
+- **"Hybrid war makes the normal-year break-even irrelevant."** It makes
+  it a political insurance decision, which §22.5 says. It does not repeal
+  jamming physics, rural density or the fact that the contact card works
+  when radio does not. War argues for layers, in the order §22.6 gives.
+
+## 26. Known open items in v0.4
+
+Closed at concept level in v0.4: field-by-field protocol with
+fragmentation and merchant verification (§19); rural, accessibility,
+fake merchant, organised fraud and fake egress (§21); the simpler
+alternative quantified on the same denominators, with the thesis adjusted
+(§22); gateway governance (§23); auditable sources and withdrawn claims
+(§24); editorial consistency of the early sections with the corrected
+sizes, radio arithmetic and denominators (§2, §5, §9, §10, §13, §18).
+
+Still open, declared:
+
+1. **Real platform and fleet coverage (§20.4).** The map is done; the
+   Brazilian denominators — hardware-enforced limited-use keys, accessible
+   secure elements, NFC, chip offline parameters, terminal updatability —
+   are not public. Until the specified census runs, no coverage
+   percentage in this document may be claimed, and this slice is not
+   closed.
+2. **Measurement.** Radio range distributions, background-relay survival,
+   egress sprinkle in real incidents, rescued slice (§22.5): the §18.4
+   exercise and incident data, not more arithmetic.
+3. **Operator-held numbers.** Integration costs, stack counts, support
+   costs, card reissue reality (§15.7, §22.2).
+4. **Legal form.** Levy, segregated float, loss allocation, relay safe
+   harbour, gateway duties and consumer wording are specified as
+   requirements (§15, §23); enacting them is a legislature's and a
+   regulator's work.
+5. **Independent review.** Cryptographic review of §19, accessibility
+   testing with users (§21.2), and a red team that is not the author.
+6. **The decision itself.** Whether the insurance premium is worth
+   paying, and for which layers (§22.6), is democratic and national.
+   This document makes the premium and the limits visible; it does not
+   cast the vote.

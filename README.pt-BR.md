@@ -57,15 +57,17 @@ repositório é a declaração pública do conceito — sem código.
   pagamento, assinada pelo dispositivo do pagador e criptografada de
   ponta a ponta, salta POS→POS, POS→smartphone, smartphone→smartphone
   ou via LoRa até um gateway com conectividade, e liquida normalmente.
-  Quem retransmite é cego: não lê, não altera, não aprova. Se o
+  Quem retransmite não lê valor, pagador nem recebedor, não altera e não aprova; mas vê onde e quando o pagamento entrou na malha (SPEC §19.7). Se o
   envelope nunca chegar à liquidação a tempo, nada é debitado — mas a
   ausência local de confirmação significa estado **desconhecido, não
   não liquidado** (SPEC §3.7): a liquidação pode ter ocorrido e o ACK
   se perdido, e a reconciliação pelo id do envelope, com liquidação
   no máximo uma vez, resolve.
 - **Modo B — microvalor offline pré-financiado (isolamento total).** O
-  pagamento só é aceito contra valor carregado com internet em elemento
-  seguro e decrementado atomicamente — dinheiro vivo digital, nunca
+  pagamento só é aceito contra valor carregado com internet e gasto sob
+  regra imposta pelo hardware — applet de cartão/SIM que decrementa
+  atomicamente, ou chaves de uso único onde o celular as comprova
+  (SPEC §20; o cofre comum do celular assina, não roda uma bolsa). Nunca
   promessa contra saldo de conta. Valores de estudo (SPEC §10, §15.4):
   R$ 50 por transação, bolsa com teto de R$ 200 e meta padrão de recarga
   automática de R$ 100, limite offline cumulativo que só zera online,
@@ -81,11 +83,16 @@ inglês).
 
 ## Limites honestos
 
-- **LoRa é ponte estreita**, não rede de cidade: o orçamento honesto do
-  envelope é 288 bytes (SPEC §10), em longo alcance são segundos de ar
-  por envelope, e mesmo áreas agregadas de gateways drenam um
-  subconjunto priorizado — nunca uma capital, em nenhuma fração de
-  essenciais (SPEC §18.1).
+- **O cartão simples vence na maioria dos cenários** (SPEC §22): cartão
+  de chip offline no crédito do emissor, dinheiro em espécie e pontos
+  reforçados devem ser construídos primeiro. A mesh é a camada
+  incremental para conectividade salpicada, precificada como seguro, e
+  num ano normal provavelmente não se paga em valor de varejo resgatado.
+- **LoRa é ponte estreita**, não rede de cidade: envelope de 276 bytes
+  (orçamento de 288), SF11/SF12 inutilizáveis a 125 kHz sob o limite
+  brasileiro de 400 ms por frequência, cerca de 1.900 idas e voltas por
+  hora por área de gateway SF7 no piso — nunca uma capital
+  (SPEC §5, §18.1, §19.6).
 - **Se o núcleo de liquidação cair, a mesh não liquida.** Ela enfileira
   com integridade enquanto o Modo B sustenta microvalores.
 - **Só conceito:** nenhuma propagação de rádio, terminal comercial ou
@@ -167,50 +174,59 @@ resiliência financeira e CBDC duplamente offline, 2022-2026; relatórios
 finlandeses e bálticos sobre ameaças híbridas e cabos submarinos,
 2023-2026.
 
-## Onde a v0.3 está, com honestidade (SPEC v0.3, dez/2026)
+## Onde a v0.4 está, com honestidade (SPEC v0.4, dez. 2026)
 
-A especificação traz dimensionamento quantitativo (pico essencial de
-~260/hora num bairro de 10 mil habitantes, ~129.000/hora numa capital
-de 5 milhões), criptografia especificada com orçamento real de bytes
-(288 bytes universal; 256 não fecha para todo perfil de hardware),
-camadas de elemento seguro, protocolo de liquidação diferida com
-invariantes e modelo de perda de fundo garantidor, decisões de
-governança/ativação e comparação com o estado da arte mundial (cartões
-offline suecos, euro digital offline, e-CNY duplamente offline, UPI
-Lite X, Sand Dollar, Power Banking ucraniano). O diferencial —
-transportar a ordem de pagamento por relés cegos até a liquidação viva
-— é real na arquitetura e não provado na operação; ele paga só quando o
-comerciante está offline, algum nó próximo está online e o núcleo está
-de pé.
+A v0.3 dimensionou o problema, precificou (cerca de R$ 1,28 por
+habitante/ano pelo sistema, **cerca de R$ 4,10 no total contando o float
+pré-financiado**, hipótese central), nomeou quem paga e fez as contas de
+interferência, energia e percolação — inclusive derrubando o próprio
+conforto anterior de que 1% dos terminais POS bastaria. A v0.4 fecha os
+itens que a v0.3 declarou abertos e se corrige de novo, com mais força:
 
-A v0.3 responde às duas objeções que a v0.2 deixou sem resposta até o
-padrão que um conceito pode alcançar, com resíduos declarados (SPEC
-§19, itens abertos conhecidos), e se corrige. **Quem paga, nomeado** (SPEC §15): o operador, da senhoriagem;
-os participantes, por uma contribuição de resiliência proporcional ao
-volume; um fundo garantidor pré-financiado e ajustado ao risco; o
-Estado, pelos gateways e cartões de inclusão; nenhuma tarifa ao cidadão
-e nenhuma sobretaxa ao comerciante — alternativas rejeitadas estão
-registradas. Hipótese central: ~R$ 1,28 por habitante/ano pelo sistema
-e **~R$ 4,10 no total quando o float entra na conta**, porque bolsas
-pré-financiadas são dinheiro do cidadão parado, e isso domina; daí a
-meta padrão de recarga automática de R$ 100 sob teto de R$ 200, com
-consentimento, nunca crédito, valor ocioso devolvido. São hipóteses
-rotuladas com âncoras públicas, não um orçamento. **Jammer** (§16):
-orçamentos de enlace, geometria, último metro óptico/NFC, diversidade
-de faixas e transporte físico — e nenhuma resposta de rádio sob
-jamming militar denso, declarado; a aceitação offline sobrevive, a
-vivacidade da malha não. **Energia e sistema operacional móvel** (§17):
-escutar é o custo, ~2–8% de bateria por dia de crise com filtragem e
-ciclo de trabalho, e a política de segundo plano, não a energia, é a
-restrição que amarra. **Sensibilidade** (§18): a fração de essenciais
-não é decisiva; participação × alcance é. Um conforto anterior — "1%
-dos terminais POS basta" — é refutado pela percolação (grau médio ~0,4
-contra ~4,5 necessários): o equilíbrio é cerca de 3–7% dos celulares
-retransmitindo de fato a ~100 m, ou ~10–20% dos terminais, antes do
-desconto por agrupamento. Um exercício de bairro pré-registrado, que
-substituiria essas hipóteses por medições, está especificado. Nada aqui
-foi medido em campo, e este repositório não afirma o contrário. Desenho
-completo: [SPEC.md](SPEC.md) §9–18 (em inglês).
+- **A alternativa simples, quantificada (§22) — e ela vence na maior
+  parte da tabela.** Cartão de chip offline no crédito do emissor (o
+  padrão sueco/nórdico: cartão e senha, limites por transação e
+  acumulado, 7 dias de armazenamento no terminal), custeado nos mesmos
+  denominadores, sai por cerca de R$ 0,90 por habitante/ano no cenário
+  central contra cerca de R$ 4,10 da mesh completa com float, carrega
+  mais valor acumulado sem pré-carga, não depende de taxa de participação
+  e vence em isolamento total, queda do núcleo, interferência e meio
+  rural. Dinheiro em espécie vence na falta de energia. A mesh vence uma
+  topologia de forma clara — comerciante sem rede, conectividade
+  salpicada por perto, núcleo de pé — e, condicionalmente, quem só tem
+  celular. A mesh incremental (cerca de R$ 98 milhões/ano no central)
+  provavelmente não se paga num ano normal só com o varejo resgatado; é
+  seguro que um país compra se espera ataque sistemático. **Ordem
+  recomendada: cartões, espécie e pontos reforçados primeiro; cartão
+  pré-pago de inclusão depois; mesh por último, só onde a medição fechar.**
+- **Protocolo campo a campo (§19):** envelope do Modo A com 276 bytes,
+  confirmação com 149, reivindicações do Modo B com 139/241, certificados,
+  fatura, fragmentação com repetição seletiva e verificação do comerciante
+  passo a passo. Correções que só apareceram ao escrever: quem retransmite
+  não consegue verificar offline a assinatura da instituição do pagador,
+  então quem assina por fora é o terminal que aceitou; a malha vê onde e
+  quando o pagamento entrou, então "cego" ganhou qualificação; SF11/SF12 a
+  125 kHz não são utilizáveis sob o limite brasileiro de 400 ms, e as
+  capacidades do LoRa agora incluem fragmentação e confirmações.
+- **Elemento seguro por plataforma (§20):** o cofre comum do celular
+  guarda chave de assinatura, não roda bolsa. Modo B cheio exige applet de
+  cartão/SIM/embutido; celular ganha fichas de uso único onde o hardware as
+  comprova, ou não ganha bolsa. A cobertura real brasileira **não é
+  pública** e nenhum percentual é afirmado — o censo que mediria está
+  especificado, e essa fatia continua aberta.
+- **Rural, acessibilidade, falso comerciante, fraude organizada e falso
+  ponto de saída (§21):** abaixo da densidade de cidade pequena não existe
+  mesh de celulares em nenhuma taxa de participação; o caminho cartão e
+  senha precisa ser completo sem celular; fraude é limitada e atribuível,
+  nunca zero.
+- **Governança dos gateways (§23) e fontes auditáveis (§24),** inclusive a
+  lista do que foi retirado na v0.4 — percentual de NFC sem fonte, limites
+  de saldo citados como limites offline, ciclo de 1% importado de outra
+  região, e mais.
+
+Nada aqui foi medido em campo, o censo de plataformas não rodou, e este
+repositório não afirma o contrário (§26). Desenho completo:
+[SPEC.md](SPEC.md) (em inglês).
 
 ## Projetos irmãos
 

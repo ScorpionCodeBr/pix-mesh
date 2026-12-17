@@ -52,17 +52,18 @@ this proposal was sent to the BCB and to Brazil's intelligence agency
   priced merchant risk, labelled at the terminal (SPEC §11). The payment
   order, signed by the payer device and encrypted end to end, hops
   POS→POS, POS→smartphone, smartphone→smartphone, or via LoRa to a
-  gateway with connectivity, then settles normally. Relays are blind:
-  they cannot read, alter, or approve. If the envelope never reaches
+  gateway with connectivity, then settles normally. Relays cannot read amount, payer or payee, alter, or approve; they do see where and when a payment entered the mesh (SPEC §19.7). If the envelope never reaches
   settlement in time, nothing is debited — but no acknowledgement
   locally means state **unknown, not unsettled** (SPEC §3.7):
   settlement may have happened and the ACK been lost, and
   reconciliation by envelope id, with at-most-once settlement,
   resolves it.
 - **Mode B — pre-funded offline microvalue (total isolation).** Payment
-  is accepted only against value loaded while online into a secure
-  element and decremented atomically — digital cash, never a promise
-  against an account balance. Study values (SPEC §10, §15.4):
+  is accepted only against value loaded while online and spent under
+  hardware enforcement — a card/SIM applet that decrements atomically, or
+  single-use hardware keys where a phone proves them (SPEC §20; an
+  ordinary phone keystore signs, it does not run a purse). Never a
+  promise against an account balance. Study values (SPEC §10, §15.4):
   R$ 50/transaction, purse capped at R$ 200 with a R$ 100 default
   auto-top-up target, cumulative offline allowance reset only online,
   category-based merchant limits, deferred settlement, hash-chained
@@ -76,10 +77,15 @@ threat model: [SPEC.md](SPEC.md).
 
 ## Honest limits
 
-- **LoRa is a narrow bridge**, not a city network: the honest envelope
-  budget is 288 bytes (SPEC §10), long-range airtime is seconds per
-  envelope, and even aggregated gateway areas drain a prioritized
-  subset — never a capital, at any essential fraction (SPEC §18.1).
+- **The simple card wins most scenarios** (SPEC §22): offline chip cards
+  on issuer credit, cash and hardened points should be built first. The
+  mesh is the incremental layer for sprinkled connectivity, priced as
+  insurance, and in a normal year it probably does not pay for itself in
+  rescued retail value.
+- **LoRa is a narrow bridge**, not a city network: 276-byte envelope
+  (288-byte budget), SF11/SF12 unusable at 125 kHz under Brazil's 400 ms
+  dwell, ~1,900 round trips/hour per SF7 gateway area at the low end —
+  never a capital (SPEC §5, §18.1, §19.6).
 - **If the settlement core is down, the mesh cannot settle.** It queues
   with integrity while Mode B carries microvalues.
 - **Concept only:** no radio propagation, commercial terminal, or
@@ -154,48 +160,56 @@ Taiwan financial-resilience and dual-offline CBDC debate, 2022-2026;
 Finnish and Baltic hybrid-threat and undersea-cable reporting,
 2023-2026.
 
-## Where v0.3 stands, honestly (SPEC v0.3, Dec 2026)
+## Where v0.4 stands, honestly (SPEC v0.4, Dec 2026)
 
-The specification carries quantitative sizing (essential peak
-~260/hour for a 10k neighbourhood, ~129,000/hour for a 5M capital),
-specified cryptography with a real byte budget (288 bytes universal;
-256 does not close for every hardware profile), secure-element tiers,
-a deferred-settlement protocol with invariants and a guarantee-fund
-loss model, governance/activation decisions, and a comparison against
-the world state of the art (Swedish offline cards, digital euro
-offline, e-CNY dual-offline, UPI Lite X, Sand Dollar, Ukraine Power
-Banking). The differential — transporting the payment order through
-blind relays to live settlement — is architecturally real and
-operationally unproven; it pays only when the merchant is offline,
-some node nearby is online, and the core is up.
+v0.3 sized the problem, priced it (~R$ 1.28 per inhabitant/year for the
+system, **~R$ 4.10 all-in once the pre-funded float is counted**, central
+hypothesis), named who pays, and did the jamming, energy and percolation
+arithmetic — including refuting its own earlier comfort that 1% of POS
+terminals would be enough. v0.4 closes the items v0.3 declared open, and
+corrects itself again, harder:
 
-v0.3 answers the two objections v0.2 left unanswered to the standard
-a concept can reach, with declared residuals (SPEC §19, known open
-items), and corrects itself. **Who pays, named** (SPEC §15): the operator from seigniorage,
-participants through a volume-proportional resilience levy, a
-pre-funded risk-adjusted guarantee fund, the state for gateways and
-inclusion cards, no citizen fee and no merchant surcharge — rejected
-alternatives on the record. Central hypothesis: ~R$ 1.28 per
-inhabitant/year for the system, **~R$ 4.10 all-in once the float is
-counted**, because pre-funded purses are citizens' money sitting still
-and that dominates; hence a R$ 100 default auto-top-up target under a
-R$ 200 cap, consented, never credit, idle value returned. These are
-labelled hypotheses with public anchors, not a budget. **Jamming**
-(§16): link budgets, geometry, optical/NFC last metre, band diversity
-and physical carriage — and no radio answer under dense military
-jamming, declared; offline acceptance survives, mesh liveness does
-not. **Energy and mobile OS** (§17): listening is the cost, ~2–8% of
-battery per crisis day if filtered and duty-cycled, and background
-policy, not energy, is the binding constraint. **Sensitivity** (§18):
-the essential fraction is not decisive; participation × range is. An
-earlier comfort — "1% of POS terminals is enough" — is refuted by
-percolation (mean degree ~0.4 vs ~4.5 needed): break-even is roughly
-3–7% of phones effectively relaying at ~100 m, or ~10–20% of
-terminals, before clustering derating. A pre-registered neighbourhood
-exercise that would replace these hypotheses with measurements is
-specified. Nothing here has been measured in the field, and this
-repository does not claim otherwise. Full design: [SPEC.md](SPEC.md)
-§9–18.
+- **The simpler alternative, quantified (§22) — and it wins most of the
+  table.** Offline chip cards on issuer credit (the Swedish/Nordic
+  pattern: card plus PIN, floor and accumulated limits, 7-day terminal
+  storage), costed on the same denominators, are ~R$ 0.90 per
+  inhabitant/year central against ~R$ 4.10 for the full mesh with float,
+  carry more accumulated value with no preload, need no participation
+  rate, and win total isolation, core failure, jamming and rural rows.
+  Cash wins power failure. The mesh wins one topology outright —
+  merchant offline, connectivity sprinkled nearby, core up — plus
+  phone-only customers conditionally. The incremental mesh (~R$ 98 M/yr
+  central) probably does not pay in a normal year on rescued retail value
+  alone; it is insurance a country buys if it expects systematic attack.
+  **Recommended order: cards, cash and hardened points first; prepaid
+  inclusion card second; mesh third, only where measurement closes it.**
+- **Field-by-field protocol (§19):** 276-byte Mode A envelope, 149-byte
+  acknowledgement, 139/241-byte Mode B claims, certificates, invoice,
+  fragmentation with selective repeat, merchant verification step by
+  step. Corrections found by writing it: relays cannot verify a payer's
+  institution signature offline, so the accepting terminal signs the
+  outside; relays do see where and when a payment entered the mesh, so
+  "blind" is qualified; SF11/SF12 at 125 kHz are not usable under
+  Brazil's 400 ms dwell, and LoRa capacities now include fragmentation
+  and acknowledgements.
+- **Secure elements per platform (§20):** an ordinary phone keystore
+  holds a signing key, it does not run a purse. Full Mode B needs a
+  card/SIM/embedded applet; phones get single-use-key tokens where
+  hardware proves them, or no purse at all. Real Brazilian coverage is
+  **not public** and no percentage is claimed — the census that would
+  measure it is specified, and that slice stays open.
+- **Rural, accessibility, fake merchant, organised fraud, fake egress
+  (§21):** below small-town density there is no phone mesh at any
+  participation rate; the card-plus-PIN path must be complete without a
+  phone; fraud is bounded and attributable, never zero.
+- **Gateway governance (§23) and auditable sources (§24),** including a
+  list of claims withdrawn in v0.4 — an untraced NFC percentage, holding
+  limits quoted as offline limits, a 1% duty cycle imported from another
+  region, and more.
+
+Nothing here has been measured in the field, the platform census has not
+run, and this repository does not claim otherwise (§26). Full design:
+[SPEC.md](SPEC.md).
 
 ## Sibling projects
 
