@@ -158,6 +158,25 @@ resiliência financeira e CBDC duplamente offline, 2022-2026; relatórios
 finlandeses e bálticos sobre ameaças híbridas e cabos submarinos,
 2023-2026.
 
+## Estado da arte, com honestidade (SPEC v0.2, dez/2026)
+
+A especificação agora traz dimensionamento quantitativo (pico
+essencial de ~260/hora num bairro de 10 mil habitantes, ~129.000/hora
+numa capital de 5 milhões; a capacidade da malha local não é o
+gargalo, o LoRa drena um subconjunto priorizado e nunca uma capital),
+criptografia especificada com orçamento real de bytes (288 bytes
+universal; 256 não fecha para todo perfil de hardware), camadas de
+elemento seguro, protocolo de liquidação diferida com invariantes e
+modelo de perda de fundo garantidor, decisões de governança/ativação
+e comparação com o estado da arte mundial (cartões offline suecos,
+euro digital offline, e-CNY duplamente offline, UPI Lite X, Sand
+Dollar, Power Banking ucraniano). O diferencial — transportar a
+ordem de pagamento por relés cegos até a liquidação viva — é real na
+arquitetura e não provado na operação; ele paga só quando o
+comerciante está offline, algum nó próximo está online e o núcleo
+está de pé. Sem resposta, declarado: um jammer de RF determinado, e
+quem paga. Desenho completo e objeções: [SPEC.md](SPEC.md) §9–14.
+
 ## Projetos irmãos
 
 ResilientMesh (transporte mesh de emergência), Farol (posicionamento

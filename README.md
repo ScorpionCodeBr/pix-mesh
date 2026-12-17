@@ -147,6 +147,24 @@ Taiwan financial-resilience and dual-offline CBDC debate, 2022-2026;
 Finnish and Baltic hybrid-threat and undersea-cable reporting,
 2023-2026.
 
+## State of the art, honestly (SPEC v0.2, Dec 2026)
+
+The specification now carries quantitative sizing (essential peak
+~260/hour for a 10k neighbourhood, ~129,000/hour for a 5M capital;
+local mesh capacity is not the bottleneck, LoRa drains a prioritized
+subset and never a capital), specified cryptography with a real byte
+budget (288 bytes universal; 256 does not close for every hardware
+profile), secure-element tiers, a deferred-settlement protocol with
+invariants and a guarantee-fund loss model, governance/activation
+decisions, and a comparison against the world state of the art
+(Swedish offline cards, digital euro offline, e-CNY dual-offline,
+UPI Lite X, Sand Dollar, Ukraine Power Banking). The differential —
+transporting the payment order through blind relays to live
+settlement — is architecturally real and operationally unproven; it
+pays only when the merchant is offline, some node nearby is online,
+and the core is up. Unanswered, declared: a determined RF jammer,
+and who pays. Full design and objections: [SPEC.md](SPEC.md) §9–14.
+
 ## Sibling projects
 
 ResilientMesh (emergency mesh transport), Farol (resilient terrestrial
