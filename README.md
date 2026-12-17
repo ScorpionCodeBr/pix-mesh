@@ -30,9 +30,8 @@ The median person-to-business Pix in 2025 was **R$ 25**.
 
 That success concentrates risk. Partial unavailability episodes were
 confirmed by the BCB in November–December 2026, attacks on companies and
-institutions connected to the Pix ecosystem were reported in 2025–2026,
-and sector reports point to AI-enabled attacks on financial services
-growing ~89% year over year. Meanwhile the offline substitute is not in
+institutions connected to the Pix ecosystem were reported in 2025–2026.
+Meanwhile the offline substitute is not in
 production: the BCB's announced offline proximity Pix (November 2026)
 has no public launch date, rule, or limits, and only waives the payer's
 connection; the Drex retail pilot was shut down in November 2025 and
@@ -48,18 +47,26 @@ this proposal was sent to the BCB and to Brazil's intelligence agency
 
 ## The three modes
 
-- **Mode A — mesh transport (zero counterparty risk).** The payment
+- **Mode A — mesh transport.** Zero counterparty risk only if goods
+  are released on settlement confirmation; release on acceptance is
+  priced merchant risk, labelled at the terminal (SPEC §11). The payment
   order, signed by the payer device and encrypted end to end, hops
   POS→POS, POS→smartphone, smartphone→smartphone, or via LoRa to a
   gateway with connectivity, then settles normally. Relays are blind:
-  they cannot read, alter, or approve. No path ⇒ envelope expires ⇒
-  nothing is debited.
+  they cannot read, alter, or approve. If the envelope never reaches
+  settlement in time, nothing is debited — but no acknowledgement
+  locally means state **unknown, not unsettled** (SPEC §3.7):
+  settlement may have happened and the ACK been lost, and
+  reconciliation by envelope id, with at-most-once settlement,
+  resolves it.
 - **Mode B — pre-funded offline microvalue (total isolation).** Payment
   is accepted only against value loaded while online into a secure
   element and decremented atomically — digital cash, never a promise
-  against an account balance. Study caps: R$ 50/transaction,
-  R$ 200/payer/day, R$ 2,000/merchant/day, 4-hour expiry, deferred
-  settlement, hash-chained audit log.
+  against an account balance. Study values (SPEC §10, §15.4):
+  R$ 50/transaction, purse capped at R$ 200 with a R$ 100 default
+  auto-top-up target, cumulative offline allowance reset only online,
+  category-based merchant limits, deferred settlement, hash-chained
+  audit log.
 - **Mode C — essentials priority.** In prolonged disaster or attack,
   only essential categories and short coordination messages move, with
   smaller caps and strict priority.
@@ -69,10 +76,10 @@ threat model: [SPEC.md](SPEC.md).
 
 ## Honest limits
 
-- **LoRa is a narrow bridge**, not a city network: at long range a
-  256-byte envelope takes ~7 s of airtime; even at short range and an
-  assumed 1% duty cycle, one channel drains ~96 envelopes/hour. It
-  carries prioritized essentials, not normal volume.
+- **LoRa is a narrow bridge**, not a city network: the honest envelope
+  budget is 288 bytes (SPEC §10), long-range airtime is seconds per
+  envelope, and even aggregated gateway areas drain a prioritized
+  subset — never a capital, at any essential fraction (SPEC §18.1).
 - **If the settlement core is down, the mesh cannot settle.** It queues
   with integrity while Mode B carries microvalues.
 - **Concept only:** no radio propagation, commercial terminal, or
@@ -147,23 +154,48 @@ Taiwan financial-resilience and dual-offline CBDC debate, 2022-2026;
 Finnish and Baltic hybrid-threat and undersea-cable reporting,
 2023-2026.
 
-## State of the art, honestly (SPEC v0.2, Dec 2026)
+## Where v0.3 stands, honestly (SPEC v0.3, Dec 2026)
 
-The specification now carries quantitative sizing (essential peak
-~260/hour for a 10k neighbourhood, ~129,000/hour for a 5M capital;
-local mesh capacity is not the bottleneck, LoRa drains a prioritized
-subset and never a capital), specified cryptography with a real byte
-budget (288 bytes universal; 256 does not close for every hardware
-profile), secure-element tiers, a deferred-settlement protocol with
-invariants and a guarantee-fund loss model, governance/activation
-decisions, and a comparison against the world state of the art
-(Swedish offline cards, digital euro offline, e-CNY dual-offline,
-UPI Lite X, Sand Dollar, Ukraine Power Banking). The differential —
-transporting the payment order through blind relays to live
-settlement — is architecturally real and operationally unproven; it
-pays only when the merchant is offline, some node nearby is online,
-and the core is up. Unanswered, declared: a determined RF jammer,
-and who pays. Full design and objections: [SPEC.md](SPEC.md) §9–14.
+The specification carries quantitative sizing (essential peak
+~260/hour for a 10k neighbourhood, ~129,000/hour for a 5M capital),
+specified cryptography with a real byte budget (288 bytes universal;
+256 does not close for every hardware profile), secure-element tiers,
+a deferred-settlement protocol with invariants and a guarantee-fund
+loss model, governance/activation decisions, and a comparison against
+the world state of the art (Swedish offline cards, digital euro
+offline, e-CNY dual-offline, UPI Lite X, Sand Dollar, Ukraine Power
+Banking). The differential — transporting the payment order through
+blind relays to live settlement — is architecturally real and
+operationally unproven; it pays only when the merchant is offline,
+some node nearby is online, and the core is up.
+
+v0.3 answers the two objections v0.2 left unanswered to the standard
+a concept can reach, with declared residuals (SPEC §19, known open
+items), and corrects itself. **Who pays, named** (SPEC §15): the operator from seigniorage,
+participants through a volume-proportional resilience levy, a
+pre-funded risk-adjusted guarantee fund, the state for gateways and
+inclusion cards, no citizen fee and no merchant surcharge — rejected
+alternatives on the record. Central hypothesis: ~R$ 1.28 per
+inhabitant/year for the system, **~R$ 4.10 all-in once the float is
+counted**, because pre-funded purses are citizens' money sitting still
+and that dominates; hence a R$ 100 default auto-top-up target under a
+R$ 200 cap, consented, never credit, idle value returned. These are
+labelled hypotheses with public anchors, not a budget. **Jamming**
+(§16): link budgets, geometry, optical/NFC last metre, band diversity
+and physical carriage — and no radio answer under dense military
+jamming, declared; offline acceptance survives, mesh liveness does
+not. **Energy and mobile OS** (§17): listening is the cost, ~2–8% of
+battery per crisis day if filtered and duty-cycled, and background
+policy, not energy, is the binding constraint. **Sensitivity** (§18):
+the essential fraction is not decisive; participation × range is. An
+earlier comfort — "1% of POS terminals is enough" — is refuted by
+percolation (mean degree ~0.4 vs ~4.5 needed): break-even is roughly
+3–7% of phones effectively relaying at ~100 m, or ~10–20% of
+terminals, before clustering derating. A pre-registered neighbourhood
+exercise that would replace these hypotheses with measurements is
+specified. Nothing here has been measured in the field, and this
+repository does not claim otherwise. Full design: [SPEC.md](SPEC.md)
+§9–18.
 
 ## Sibling projects
 

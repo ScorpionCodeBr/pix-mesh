@@ -31,9 +31,8 @@ Latina. A mediana do Pix de pessoa para empresa em 2025 foi de **R$ 25**.
 
 Esse sucesso concentra risco. Indisponibilidades parciais foram
 confirmadas pelo BCB em novembro e dezembro de 2026, ataques a empresas
-e instituições ligadas ao ecossistema Pix foram noticiados em 2025–2026,
-e relatórios setoriais apontam crescimento de cerca de 89% ano a ano
-nos ataques habilitados por IA contra serviços financeiros. Enquanto
+e instituições ligadas ao ecossistema Pix foram noticiados em 2025–2026.
+Enquanto
 isso, o substituto offline não está em produção: o Pix offline por
 aproximação anunciado pelo BCB (novembro de 2026) não tem data, norma
 nem limites públicos, e só dispensa a conexão de quem paga; o piloto de
@@ -47,22 +46,31 @@ dinheiro em espécie); relatórios setoriais de ameaças financeiras
 2025–2026 (ataques com IA, DDoS, ransomware); notícias públicas sobre
 as indisponibilidades parciais de 2026. Uma nota técnica desenvolvendo
 esta proposta foi enviada ao BCB e à ABIN em dezembro de 2026; este
-repositório é o companheiro executável dela.
+repositório é a declaração pública do conceito — sem código.
 
 ## Os três modos
 
-- **Modo A — transporte mesh (risco de contraparte zero).** A ordem de
+- **Modo A — transporte mesh.** Risco de contraparte zero só se a
+  mercadoria for liberada na confirmação da liquidação; liberar na
+  aceitação é risco precificado do comerciante, rotulado no terminal
+  (SPEC §11). A ordem de
   pagamento, assinada pelo dispositivo do pagador e criptografada de
   ponta a ponta, salta POS→POS, POS→smartphone, smartphone→smartphone
   ou via LoRa até um gateway com conectividade, e liquida normalmente.
-  Quem retransmite é cego: não lê, não altera, não aprova. Sem caminho,
-  o envelope expira e **nada é debitado**.
+  Quem retransmite é cego: não lê, não altera, não aprova. Se o
+  envelope nunca chegar à liquidação a tempo, nada é debitado — mas a
+  ausência local de confirmação significa estado **desconhecido, não
+  não liquidado** (SPEC §3.7): a liquidação pode ter ocorrido e o ACK
+  se perdido, e a reconciliação pelo id do envelope, com liquidação
+  no máximo uma vez, resolve.
 - **Modo B — microvalor offline pré-financiado (isolamento total).** O
   pagamento só é aceito contra valor carregado com internet em elemento
   seguro e decrementado atomicamente — dinheiro vivo digital, nunca
-  promessa contra saldo de conta. Tetos de estudo: R$ 50 por transação,
-  R$ 200 por pagador/dia, R$ 2.000 por lojista/dia, validade de 4 horas,
-  liquidação diferida e registro de auditoria encadeado por hash.
+  promessa contra saldo de conta. Valores de estudo (SPEC §10, §15.4):
+  R$ 50 por transação, bolsa com teto de R$ 200 e meta padrão de recarga
+  automática de R$ 100, limite offline cumulativo que só zera online,
+  limites de comerciante por categoria, liquidação diferida e registro
+  de auditoria encadeado por hash.
 - **Modo C — prioridade para essenciais.** Em desastre ou ataque
   prolongado, só categorias essenciais e mensagens curtas de
   coordenação circulam, com tetos menores e fila de prioridade rígida.
@@ -73,10 +81,11 @@ inglês).
 
 ## Limites honestos
 
-- **LoRa é ponte estreita**, não rede de cidade: em longo alcance, um
-  envelope de 256 bytes leva ~7 s de ar; mesmo em curto alcance e com
-  ciclo de trabalho assumido de 1%, um canal escoa ~96 envelopes/hora.
-  Carrega o essencial priorizado, não o volume normal.
+- **LoRa é ponte estreita**, não rede de cidade: o orçamento honesto do
+  envelope é 288 bytes (SPEC §10), em longo alcance são segundos de ar
+  por envelope, e mesmo áreas agregadas de gateways drenam um
+  subconjunto priorizado — nunca uma capital, em nenhuma fração de
+  essenciais (SPEC §18.1).
 - **Se o núcleo de liquidação cair, a mesh não liquida.** Ela enfileira
   com integridade enquanto o Modo B sustenta microvalores.
 - **Só conceito:** nenhuma propagação de rádio, terminal comercial ou
@@ -158,24 +167,50 @@ resiliência financeira e CBDC duplamente offline, 2022-2026; relatórios
 finlandeses e bálticos sobre ameaças híbridas e cabos submarinos,
 2023-2026.
 
-## Estado da arte, com honestidade (SPEC v0.2, dez/2026)
+## Onde a v0.3 está, com honestidade (SPEC v0.3, dez/2026)
 
-A especificação agora traz dimensionamento quantitativo (pico
-essencial de ~260/hora num bairro de 10 mil habitantes, ~129.000/hora
-numa capital de 5 milhões; a capacidade da malha local não é o
-gargalo, o LoRa drena um subconjunto priorizado e nunca uma capital),
-criptografia especificada com orçamento real de bytes (288 bytes
-universal; 256 não fecha para todo perfil de hardware), camadas de
-elemento seguro, protocolo de liquidação diferida com invariantes e
-modelo de perda de fundo garantidor, decisões de governança/ativação
-e comparação com o estado da arte mundial (cartões offline suecos,
-euro digital offline, e-CNY duplamente offline, UPI Lite X, Sand
-Dollar, Power Banking ucraniano). O diferencial — transportar a
-ordem de pagamento por relés cegos até a liquidação viva — é real na
-arquitetura e não provado na operação; ele paga só quando o
-comerciante está offline, algum nó próximo está online e o núcleo
-está de pé. Sem resposta, declarado: um jammer de RF determinado, e
-quem paga. Desenho completo e objeções: [SPEC.md](SPEC.md) §9–14.
+A especificação traz dimensionamento quantitativo (pico essencial de
+~260/hora num bairro de 10 mil habitantes, ~129.000/hora numa capital
+de 5 milhões), criptografia especificada com orçamento real de bytes
+(288 bytes universal; 256 não fecha para todo perfil de hardware),
+camadas de elemento seguro, protocolo de liquidação diferida com
+invariantes e modelo de perda de fundo garantidor, decisões de
+governança/ativação e comparação com o estado da arte mundial (cartões
+offline suecos, euro digital offline, e-CNY duplamente offline, UPI
+Lite X, Sand Dollar, Power Banking ucraniano). O diferencial —
+transportar a ordem de pagamento por relés cegos até a liquidação viva
+— é real na arquitetura e não provado na operação; ele paga só quando o
+comerciante está offline, algum nó próximo está online e o núcleo está
+de pé.
+
+A v0.3 responde às duas objeções que a v0.2 deixou sem resposta até o
+padrão que um conceito pode alcançar, com resíduos declarados (SPEC
+§19, itens abertos conhecidos), e se corrige. **Quem paga, nomeado** (SPEC §15): o operador, da senhoriagem;
+os participantes, por uma contribuição de resiliência proporcional ao
+volume; um fundo garantidor pré-financiado e ajustado ao risco; o
+Estado, pelos gateways e cartões de inclusão; nenhuma tarifa ao cidadão
+e nenhuma sobretaxa ao comerciante — alternativas rejeitadas estão
+registradas. Hipótese central: ~R$ 1,28 por habitante/ano pelo sistema
+e **~R$ 4,10 no total quando o float entra na conta**, porque bolsas
+pré-financiadas são dinheiro do cidadão parado, e isso domina; daí a
+meta padrão de recarga automática de R$ 100 sob teto de R$ 200, com
+consentimento, nunca crédito, valor ocioso devolvido. São hipóteses
+rotuladas com âncoras públicas, não um orçamento. **Jammer** (§16):
+orçamentos de enlace, geometria, último metro óptico/NFC, diversidade
+de faixas e transporte físico — e nenhuma resposta de rádio sob
+jamming militar denso, declarado; a aceitação offline sobrevive, a
+vivacidade da malha não. **Energia e sistema operacional móvel** (§17):
+escutar é o custo, ~2–8% de bateria por dia de crise com filtragem e
+ciclo de trabalho, e a política de segundo plano, não a energia, é a
+restrição que amarra. **Sensibilidade** (§18): a fração de essenciais
+não é decisiva; participação × alcance é. Um conforto anterior — "1%
+dos terminais POS basta" — é refutado pela percolação (grau médio ~0,4
+contra ~4,5 necessários): o equilíbrio é cerca de 3–7% dos celulares
+retransmitindo de fato a ~100 m, ou ~10–20% dos terminais, antes do
+desconto por agrupamento. Um exercício de bairro pré-registrado, que
+substituiria essas hipóteses por medições, está especificado. Nada aqui
+foi medido em campo, e este repositório não afirma o contrário. Desenho
+completo: [SPEC.md](SPEC.md) §9–18 (em inglês).
 
 ## Projetos irmãos
 
