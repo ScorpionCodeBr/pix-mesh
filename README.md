@@ -42,7 +42,7 @@ direction, not a published design. The Drex blockchain-based platform
 was discontinued in November 2025 and the work redirected to
 institutional/credit-guarantee infrastructure (secondary reporting:
 https://destaquedigital.com/pix-e-drex/). Earlier drafts cited partial
-unavailability and attack episodes without dated URLs; v0.5 does not
+unavailability and attack episodes without dated URLs; v0.7 does not
 repeat claims it cannot source.
 
 A technical note developing this proposal was sent to the BCB and to
@@ -107,7 +107,8 @@ Full design: [SPEC.md](SPEC.md).
 - **Latency is by topology, not by hope.** A powered fixed backbone
   answers inside a checkout; background phones at 10–15 hops often do
   not. The fixed backbone is therefore a requirement where Mode A is
-  claimed, and §15 prices it.
+  claimed, and §15 prices it **with its denominator**: bought points cover
+  named districts, firmware-enabled nodes are unclaimed until counted.
 - **If the settlement core is down, the mesh cannot settle.** It queues
   with integrity while Mode B carries microvalues. A purse is empty in
   week three of a long episode; beyond caps and storage the answer is
@@ -167,10 +168,13 @@ backup communications and a nationwide network of bank branches with
 alternative power and enhanced cash so people could keep paying through
 blackouts (backup links and cash are the documented machine; earlier
 drafts' "offline transaction capacity" was not established and is
-withdrawn). Taiwan debates dual-offline money against financial war,
-while its central bank in April 2026 saw no urgent need for a retail
-CBDC (SPEC §14, §24). In northern Europe, cable damage and sabotage
-cases have pushed payment continuity into civil preparedness. For such
+withdrawn). In Taiwan, dual-offline money against financial war is a debate,
+not a program: its central bank in April 2026 saw no urgent need for a
+retail CBDC and found offline payment tested but not yet mature (SPEC
+§14, §24). In northern Europe, cable damage pushed payment continuity
+into civil preparedness — Nordic countries and Estonia planned an offline
+card system after cable damage, and Eesti Pank requires alternatives if
+cables are damaged (SPEC §24). For such
 countries a degraded mode must be planned in peacetime, because in
 wartime there is no time to invent it.
 
@@ -183,21 +187,39 @@ figures; Reserve Bank of India offline framework; Riksbank, Danmarks
 Nationalbank, Norges Bank and Eesti Pank contingency material 2025–2026.
 Full table, dates and "not published" cells: SPEC §13/§24.
 
-## Where v0.5 stands, honestly (SPEC v0.5, 2026-12-17)
+## Where v0.7 stands, honestly (SPEC v0.7, 2026-12-17)
 
-v0.5 corrects v0.4 harder than v0.4 corrected v0.3, and capacities fell
-by roughly a third. That is the correction, not a footnote.
+v0.5 corrected v0.4 harder than v0.4 corrected v0.3, and capacities fell
+by roughly a third. Then an independent adversarial verification of v0.5
+reproduced its arithmetic and broke its text — a retry strangled by its
+own deduplication, object types that did not exist, `flags` defined three
+times, and a fixed backbone priced without a coverage denominator. v0.6
+corrected those in place; then the same independent method was run on
+v0.6, reproduced its arithmetic, and broke three more things — the
+directive queue claimable by signed coordination or a beacon, a profile
+bit that meant the signer in one section and the subject in another, and
+a Mode C transition cause promised with no field to hold it — with an
+unauthenticated duplicate path and a retry that could deterministically
+return to the same sinkhole behind them. v0.7 is that closed list applied
+and nothing else: no byte total, capacity, cap or price changed (SPEC §25
+lists the breaks). It does not certify itself: that verification method
+has not yet been run on v0.7 by anyone independent of its editing.
 
 - **Both card rivals, priced (§13, §22).** Local chip authorization is
   about R$ 0.90 per inhabitant/year (hypothesis, central); deferred
   authorization about **R$ 0.81 (hypothesis, central)**, cheaper to build
   and with a far worse ceiling because nothing tallies accumulated
-  spending; the full mesh about R$ 1.39 for the system and **R$ 4.21
-  all-in once the pre-funded float is counted (hypothesis, central)**,
-  after repricing 11 gateway areas per 500k city and the fixed backbone.
-  The incremental mesh (~R$ 121 M/yr, hypothesis central) needs on the
-  order of 100–630 rescued city-days a year to equal its cost on retail
-  value alone; it is insurance. **Recommended order: first, deferred
+  spending; Pix Mesh about R$ 1.39 per inhabitant/year for national
+  components plus a **named-district** fixed backbone (20,000 purchased
+  gap-filling points, ~714–1,250 km² bought at the SPEC's density — not
+  national coverage), and **R$ 4.21 all-in once the pre-funded float is
+  counted (hypothesis, central)**. Purchased backbone coverage of
+  10,000 km² instead would be about R$ 2.30, or R$ 5.12 with the float
+  (hypothesis, a floor; SPEC §15.2 prices the square kilometer). The
+  incremental mesh in named districts (~R$ 121 M/yr, hypothesis central)
+  needs on the order of 100–630 rescued city-days a year, in the districts
+  that were bought, to equal its cost on retail value alone; it is
+  insurance. **Recommended order: first, deferred
   authorization where terminals allow it plus cash and hardened points,
   with local chip limits converging through natural reissue; second,
   prepaid inclusion; third, the mesh only where measurement closes it.**
@@ -207,7 +229,13 @@ by roughly a third. That is the correction, not a footnote.
   leakage, manifest fragmentation, institution verification with a
   counter window, counters that never reset, terminal-attested time for
   a card with no clock, linkability corrected, and routing by signed
-  gradient, soft reverse state and copy budget — no flooding.
+  gradient, reverse state and an unsigned copy budget whose honest bounds
+  are named — no flooding. v0.6 adds one type space for every object, one
+  `flags` definition, a retry deduplication must not strangle, the
+  126-byte audit record, and the spectrum act as amended in 2025. v0.7
+  derives the queue from object type first, encodes the Mode C transition
+  cause in the audit record's existing bytes, and answers a duplicate only
+  after recomputing its id and opening its seal.
 - **Settlement, Mode C and the objects around them (§11, §27–§29):** fork
   accounting that never claws back a good-faith merchant, delayed release
   only for defined risk patterns, a loss order ending in a systemic

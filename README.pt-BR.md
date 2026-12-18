@@ -47,7 +47,7 @@ em novembro de 2025 e o trabalho foi redirecionado para infraestrutura
 institucional e de garantia de crédito (reportagem secundária:
 https://destaquedigital.com/pix-e-drex/). Versões anteriores citavam
 episódios de indisponibilidade parcial e ataques sem URLs datadas; a
-v0.5 não repete afirmações que não consegue fundamentar.
+v0.7 não repete afirmações que não consegue fundamentar.
 
 Uma nota técnica desenvolvendo esta proposta foi enviada ao BCB e à
 Agência Brasileira de Inteligência (ABIN) em dezembro de 2026, como
@@ -117,7 +117,9 @@ Desenho completo: [SPEC.md](SPEC.md).
 - **Latência é por topologia, não por esperança.** Um backbone fixo
   alimentado responde dentro do tempo do caixa; celulares em segundo
   plano a 10–15 saltos muitas vezes não. O backbone fixo é, portanto,
-  requisito onde o Modo A é reivindicado, e a §15 o precifica.
+  requisito onde o Modo A é reivindicado, e a §15 o precifica **com o
+  denominador**: pontos comprados cobrem distritos nomeados, nós apenas
+  habilitados por firmware não são reivindicados até serem contados.
 - **Se o núcleo de liquidação cair, a malha não liquida.** Ela enfileira
   com integridade enquanto o Modo B carrega microvalores. Uma bolsa fica
   vazia na terceira semana de um episódio longo; além de limites e
@@ -182,11 +184,14 @@ fogo: comunicações de reserva e uma rede nacional de agências com energia
 alternativa e mais dinheiro em espécie, para as pessoas continuarem
 pagando durante apagões (enlaces de reserva e dinheiro em espécie são a
 máquina documentada; a "capacidade de transação offline" de versões
-anteriores não se estabeleceu e foi retirada). Taiwan debate dinheiro
-dual-offline contra guerra financeira, enquanto seu banco central, em
-abril de 2026, não viu necessidade urgente de uma CBDC de varejo (SPEC
-§14, §24). No norte da Europa, danos a cabos e casos de sabotagem levaram
-a continuidade de pagamentos à preparação civil. Para esses países, um
+anteriores não se estabeleceu e foi retirada). Em Taiwan, dinheiro dual-offline contra guerra financeira é
+debate, não programa: seu banco central, em abril de 2026, não viu
+necessidade urgente de uma CBDC de varejo e achou o pagamento offline
+testado, mas ainda não maduro (SPEC §14, §24). No norte da Europa, danos a
+cabos levaram a continuidade de pagamentos à preparação civil — países
+nórdicos e Estônia planejaram um sistema de cartão offline depois dos
+danos a cabos, e o Eesti Pank exige alternativas se os cabos forem
+danificados (SPEC §24). Para esses países, um
 modo degradado precisa ser planejado em tempo de paz, porque em guerra
 não há tempo de inventá-lo.
 
@@ -202,23 +207,42 @@ contingência de Riksbank, Danmarks Nationalbank, Norges Bank e Eesti Pank
 de 2025–2026. Tabela completa, datas e células "não publicado": SPEC
 §13/§24.
 
-## Onde a v0.5 está, com honestidade (SPEC v0.5, 17/12/2026)
+## Onde a v0.7 está, com honestidade (SPEC v0.7, 17/12/2026)
 
-A v0.5 corrige a v0.4 com mais dureza do que a v0.4 corrigiu a v0.3, e as
-capacidades caíram cerca de um terço. Isso é a correção, não uma nota de
-rodapé.
+A v0.5 corrigiu a v0.4 com mais dureza do que a v0.4 corrigiu a v0.3, e as
+capacidades caíram cerca de um terço. Depois, uma verificação adversarial
+independente da v0.5 reproduziu a aritmética e quebrou o texto — uma
+repetição estrangulada pela própria deduplicação, tipos de objeto que não
+existiam, `flags` definido três vezes e um backbone fixo precificado sem
+denominador de cobertura. A v0.6 corrigiu isso no lugar; depois o mesmo
+método independente foi rodado sobre a v0.6, reproduziu a aritmética e
+quebrou mais três coisas — a fila de diretivas reivindicável por
+coordenação assinada ou por um sinal de gradiente, um bit de perfil que
+significava o assinante numa seção e o titular em outra, e uma causa de
+transição do Modo C prometida sem campo para guardá-la — com, atrás disso,
+uma duplicata respondida sem autenticação e uma repetição que podia voltar
+deterministicamente ao mesmo nó que engoliu o original. A v0.7 é essa
+lista fechada aplicada, e nada mais: nenhum total de bytes, capacidade,
+teto ou preço mudou (a SPEC §25 lista as quebras). Ela não se certifica:
+esse método de verificação ainda não foi rodado sobre a v0.7 por ninguém
+independente da edição dela.
 
 - **Os dois cartões rivais, precificados (§13, §22).** A autorização local
   do chip fica em cerca de R$ 0,90 por habitante/ano (hipótese, central);
   a autorização diferida, em cerca de **R$ 0,81 (hipótese, central)**,
   mais barata de construir e com teto muito pior, porque nada soma o
-  gasto acumulado; a malha completa, em cerca de R$ 1,39 pelo sistema e
-  **R$ 4,21 no total, contando o dinheiro parado nas bolsas
-  pré-financiadas (hipótese, central)**, depois de reprecificar 11 áreas
-  de gateway por cidade de 500 mil e o backbone fixo. A malha incremental
-  (cerca de R$ 121 milhões/ano, hipótese central) precisa da ordem de
-  100–630 dias-cidade resgatados por ano para igualar o custo só em valor
-  de varejo; é seguro. **Ordem recomendada: primeiro, autorização
+  gasto acumulado; o Pix Mesh, em cerca de R$ 1,39 por habitante/ano
+  pelos componentes nacionais mais um backbone fixo de **distritos
+  nomeados** (20.000 pontos comprados para preencher lacunas, cerca de
+  714–1.250 km² comprados na densidade da SPEC — não cobertura nacional),
+  e **R$ 4,21 no total, contando o dinheiro parado nas bolsas
+  pré-financiadas (hipótese, central)**. Cobertura comprada de backbone de
+  10.000 km², em vez disso, ficaria em cerca de R$ 2,30, ou R$ 5,12 com o
+  dinheiro parado (hipótese, um piso; a SPEC §15.2 precifica o quilômetro
+  quadrado). A malha incremental nos distritos nomeados (cerca de R$ 121
+  milhões/ano, hipótese central) precisa da ordem de 100–630 dias-cidade
+  resgatados por ano, nos distritos que foram comprados, para igualar o
+  custo só em valor de varejo; é seguro. **Ordem recomendada: primeiro, autorização
   diferida onde os terminais permitirem, mais dinheiro em espécie e
   pontos reforçados, com limites locais do chip convergindo pela
   reemissão natural; segundo, inclusão pré-paga; terceiro, a malha só
@@ -230,7 +254,14 @@ rodapé.
   verificação na instituição com janela de contador, contadores que nunca
   zeram, tempo atestado pelo terminal para um cartão sem relógio,
   vinculabilidade corrigida e roteamento por gradiente assinado, estado
-  reverso macio e orçamento de cópias — sem inundação.
+  reverso e orçamento de cópias não assinado, com os limites honestos
+  nomeados — sem inundação. A v0.6 acrescenta um espaço de tipos para todo
+  objeto, uma só definição de `flags`, uma repetição que a deduplicação não
+  pode estrangular, o registro de auditoria de 126 bytes e o ato de
+  espectro como alterado em 2025. A v0.7 deriva a fila primeiro do tipo do
+  objeto, codifica a causa da transição do Modo C nos bytes que o registro
+  de auditoria já tinha e só responde a uma duplicata depois de recomputar
+  o identificador e abrir o selo.
 - **Liquidação, Modo C e os objetos ao redor (§11, §27–§29):**
   contabilidade de bifurcações que nunca toma de volta dinheiro de
   comerciante de boa-fé, liberação atrasada só para padrões de risco

@@ -1,6 +1,38 @@
-# Pix Mesh — Specification (draft v0.5, concept)
+# Pix Mesh — Specification (draft v0.7, concept)
 
-Version v0.5, 2026-12-17. Changelog: v0.5 corrects the protocol field by field (334-byte envelope, terminal seals after verifying in clear, routable acknowledgment, stable terminal id, manifest fragmentation, SF10 out of Mode A), adds routing without flooding (§19.11), institution verification, counters, clocks and linkability (§19.8–§19.10), rewrites settlement and loss (§11), specifies Mode C, policy bundle, revocation, stolen devices, coercion, attestation and egress (§27–§29), separates local chip authorization from deferred authorization and prices both (§13, §22), reprices gateways and the fixed backbone (§15), and removes every census, field test, law or official reply as a gate on the concept (§26). Capacities fell by roughly a third against v0.4; that is the correction, not a footnote.
+Version v0.7, 2026-12-17. Changelog: v0.7 is the short correction
+iteration an independent adversarial verification of v0.6 left behind
+(§25), and nothing more. The queue is derived from object type first, so
+signed coordination or a beacon can no longer claim the directive queue
+by its bits; `flags` bit 3 says whose profile it is in certificates; the
+cause of a Mode C transition is encoded in the audit record's existing
+16-byte `claim_hash` slot; an institution answers a duplicate only after
+recomputing `envelope_id` and opening the seal, with `ack_key` taken from
+the resent envelope; replay of a genuine retry and sinkhole convergence
+on retry are ruled or declared; and the manifest and the emergency
+notice are declared counted-length exceptions. No byte total, capacity,
+cap or price changed, and no new number entered. v0.7 itself has not yet
+been independently verified, and this document does not certify itself.
+
+Earlier version: v0.6, 2026-12-17. Its changelog: v0.6 is an integration and
+correction pass over v0.5, not a new design and not a self-certification.
+It gives every object a type in a 6-bit type space and `flags` exactly one
+definition (§19.1); makes retry survive deduplication, bounds the unsigned
+copy budget honestly, and specifies the 126-byte audit record, the gateway
+certificate and the missing acknowledgment results (§19.3–§19.5, §19.11);
+fixes the counter window's forward jump, the re-sealed-instruction outcome
+and the lost-manifest case (§19.6, §19.8); removes inherited phrases that
+contradicted §11, §19.2, §19.10 and §19.11; states that a passive card does
+not authenticate a terminal (§29.1); cites the spectrum act as amended in
+2025 and sources the Baltic case (§5, §19.6, §24); and — the correction
+with money in it — gives the fixed backbone a coverage denominator: the
+central scenario buys gap-filling points for named districts, not national
+coverage, and purchased coverage at larger scale is priced per square
+kilometer as a hypothesis (§15.2, §22). No capacity, cap or byte total of a
+payment object changed; what changed is that the text no longer claims more
+coverage, authentication or routing than its own formats deliver.
+
+Earlier version: v0.5, 2026-12-17. Its changelog: v0.5 corrects the protocol field by field (334-byte envelope, terminal seals after verifying in clear, routable acknowledgment, stable terminal id, manifest fragmentation, SF10 out of Mode A), adds routing without flooding (§19.11), institution verification, counters, clocks and linkability (§19.8–§19.10), rewrites settlement and loss (§11), specifies Mode C, policy bundle, revocation, stolen devices, coercion, attestation and egress (§27–§29), separates local chip authorization from deferred authorization and prices both (§13, §22), reprices gateways and the fixed backbone (§15), and removes every census, field test, law or official reply as a gate on the concept (§26). Capacities fell by roughly a third against v0.4; that is the correction, not a footnote.
 
 Status: **draft for study**. This document postulates a contingency
 concept. It is a design statement, not an implementation: this
@@ -34,7 +66,7 @@ planned degraded mode in three tiers:
   account balance. Settlement is deferred until connectivity returns.
 - **Mode C — essentials priority.** In prolonged disaster/attack, transport and guarantee are rationed for certified essential outlets and short coded coordination messages, with strict queues and quotas — not smaller transaction caps, for the reasons §27 gives.
 
-**Order of construction, revised in v0.5 (§22).** The Nordic pattern is two patterns: Sweden and Estonia chose local chip authorization; Denmark chose deferred authorization for its contingency, precisely so already-issued cards and card-based mobile wallets work, accepting merchant risk and no accumulated chip cap. Quantified on the same denominators, the card rivals plus cash and hardened points win or tie most scenarios: first, deferred authorization switched on where terminals allow it plus cash and hardened points, with local chip limits converging through natural reissue; second, prepaid inclusion; third, the mesh only where measurement closes it. Pix Mesh is therefore re-scoped as the
+**Order of construction, revised in v0.5 and unchanged since (§22).** The Nordic pattern is two patterns: Sweden and Estonia chose local chip authorization; Denmark chose deferred authorization for its contingency, precisely so already-issued cards and card-based mobile wallets work, accepting merchant risk and no accumulated chip cap. Quantified on the same denominators, the card rivals plus cash and hardened points win or tie most scenarios: first, deferred authorization switched on where terminals allow it plus cash and hardened points, with local chip limits converging through natural reissue; second, prepaid inclusion; third, the mesh only where measurement closes it. Pix Mesh is therefore re-scoped as the
 *incremental* layer above that baseline: Mode A where connectivity
 survives in sprinkles, Mode B where pre-funding or a card purse beats
 issuer credit, and nothing where the card already does the job. A
@@ -55,13 +87,17 @@ approximate sizes are superseded):
 
 | Object | Size | What it is |
 |---|---|---|
-| Mode A envelope | **334 B** | Outer header signed by the accepting terminal, after it verified the payer-signed instruction in clear at the till (§19.2), around that instruction encrypted to the payer's institution (HPKE, §19.1). Relays see envelope id, destination institution, stable terminal id, times and priority — not payer, payee or amount (§19.7) |
+| Mode A envelope | **334 B** | Outer header signed by the accepting terminal, after it verified the payer-signed instruction in clear at the till (§19.2), around that instruction encrypted to the payer's institution (HPKE, §19.1). Relays see envelope id, destination institution, stable terminal id, times and queue — not payer, payee or amount (§19.7) |
 | Mode A acknowledgment | **145 B** | Institution-signed on the outside, so relays can authenticate and route it; result encrypted under a per-envelope return key only the terminal and the institution hold (§19.3) |
 | Mode B claim, applet profile (card/SIM/eSE) | **139 B** | Signed claim with monotonic counter and balance-after |
 | Mode B claim, limited-use-key profile (phone) | **241 B** | Single-use hardware key plus its issuer token certificate (§20) |
 | Credential certificate | **137–138 B** | Presented at first contact and cached; never relayed per payment |
 | Terminal certificate | **177–178 B** | Includes the 32-byte merchant display name the payer confirms; cached by district (§19.2) |
-| Merchant invoice | **117 B** | Terminal-signed amount, payee and challenge, shown before the payer signs || Gradient beacon | **126 B** | Signed egress gradient with hash-chain distance (§19.11) |
+| Merchant invoice | **117 B** | Terminal-signed amount, payee and challenge, shown before the payer signs |
+| Gradient beacon | **126 B** | Signed egress gradient with hash-chain distance (§19.11) |
+| Audit record | **126 B** | Hash-chained acceptance record; the good-faith evidence of §11.1, field by field in §19.5. Never relayed per payment |
+| Acceptance receipt | **97 B** | Terminal-signed local receipt or binding waiver (§11.3); never relayed |
+| Gateway certificate | **125–126 B** | Certified egress identity, cached in peacetime or presented on contact before any gradient is believed (§19.11) |
 | Relay certificate | **121–122 B** | Short-lived, for a phone or node that may originate a gradient; never per payment (§19.11) |
 | Coordination / directive | **105 / 107 B** | Coded Mode C coordination; signed directive (§27) |
 | Emergency revocation notice | **89 B + entries (≤217 / ≤329 B)** | Additive only (§27.5) |
@@ -102,8 +138,12 @@ Last-meter transfer: one static optical code for the 139-byte claim; the 334-byt
 3. **Deduplication after authentication, never before.** A relay inserts
    `(object_type, envelope_id)` into its seen-set only after recomputing
    the hash-derived id and verifying the signature (§19.4), so an attacker
-   cannot pre-play an id with junk and block the genuine envelope. Each
-   node forwards a given verified object at most once.
+   cannot pre-play an id with junk and block the genuine envelope. A
+   seen-set entry records first-forward time and count; a duplicate
+   arriving at least the policy retry interval after the last forward,
+   with no acknowledgment seen, is forwarded again, at most K times
+   (H: 3), rate-limited per envelope (§19.4). Dedup bounds floods; it
+   must not strangle the retry §19.11 depends on.
 4. **Expiry.** Envelopes past `expires_at` are dropped, never settled.
 5. **Quotas a relay can actually enforce.** A relay does not know the
    payer — that is the point of the encryption — so earlier drafts'
@@ -114,9 +154,10 @@ Last-meter transfer: one static optical code for the 139-byte claim; the 334-byt
    forgeable `terminal_id` in the header, since an attacker who can mint
    identities can mint quota. Per-payer limits exist where the payer is
    known: at the accepting terminal, and live at the institution.
-   Essentials priority is checked against the terminal certificate, not
+   The essential queue is checked against the terminal certificate, not
    taken from the header's word (§19.4); unknown-origin traffic is never
-   priority 0.
+   in the essential queue (queue 1; queue 0 is directives and notices,
+   §27.2).
 6. **Voluntary phone relays.** Smartphone participation is opt-in, with
    battery/data limits; once opted in, relaying is default-on within
    those gates, with no per-envelope re-consent (§18.5). POS terminals,
@@ -200,7 +241,15 @@ which 125 kHz LoRa would fail. Whether a given radio at a given power
 passes the spectral-density measurement is a certification fact, not an
 arithmetic one (energy spread evenly over 125 kHz would allow ~24.2 dBm;
 a chirp is not even, and the test procedure decides); §19.6 specifies the
-hybrid plan, the full-band hopping fallback, and what each costs. Third,
+hybrid plan, the full-band hopping fallback, and what each costs. The act
+must be read as amended, not as published in 2017: **Ato nº 14158, of
+1 Oct 2025, revoked item 10.3.4.4** (the waiver of the 500 kHz minimum
+bandwidth in the alternative digital-modulation evaluation) and tightened
+item 10.6 (30 dB in the alternative method), in the consolidated text
+updated 14 Oct 2025 (§24). The hybrid item 10.4.2 still refers to
+10.3.2/10.3.3/10.3.4 without citing 10.3.1, so the hybrid reading above
+survives as a reading — now a deliberately more fragile one, which is why
+the full-hopping fallback is priced rather than mentioned (§19.6). Third,
 the envelope is 334 bytes, fragments carry a manifest (§19.6), the
 gateway is deaf while it transmits acknowledgments, and control traffic
 exists — all of it now in the table instead of after it.
@@ -229,7 +278,8 @@ occupancy one SF7 area covers a 10k neighborhood's essential peak
 with 3.5% margin — which is to say it does not cover it**, f ≤ 0.36, and
 any plan that needs SF9 range in a neighborhood needs two areas or
 triaged demand. A 500k city needs **11 SF7 areas at 5% occupancy, 6 at
-10%** (48 at SF9); a capital needs ~102 SF7 areas at 5% under ALOHA
+10%** (49 at SF9: 12,833 / 266 = 48.2, and a fraction of an area is an
+area, §18.1); a capital needs ~102 SF7 areas at 5% under ALOHA
 assumptions dense urban deployment will not honor, and one area carries
 ~1.0% of its essential peak. LoRa drains prioritized essentials; it does
 not carry a city's normal payment volume, and at SF9 it barely carries a
@@ -247,7 +297,7 @@ honest.
 
 | Threat | Defense in this design | Residual risk |
 |---|---|---|
-| Double spend (cloned secure element) | Atomic decrement or single-use key, monotonic counter, balance-after, caps, counter ordering and single honor at clearing (§11, §19.5, §20) | Cannot be prevented offline across merchants; bounded by purse cap per clone and detected at settlement. Systemic chip compromise is not fund-coverable (§11, §27.7) |
+| Double spend (cloned secure element) | Atomic decrement or single-use key, monotonic counter, balance-after, caps, the total, deterministic fork rule and loss order at clearing (§11.1–§11.2, §19.5, §20) | Cannot be prevented offline across merchants; bounded by purse cap per clone and detected at settlement. Systemic chip compromise is not fund-coverable (§11, §27.7) |
 | Replay | Idempotency by envelope id or (credential, counter), single-use invoice challenge, counter checks (§3.7, §19.5) | Duplicate delivery is safe by design; a replayed claim at a second merchant is a clone fork and is bounded as one |
 | Forged envelopes or claims | Institution-provisioned keys, terminal-signed outer header, payer signature bound to invoice hash, domain separation (§19) | Key compromise bounded by caps, revocation freshness and suspension (§27.4, §28.2) |
 | Flood / Sybil relays | Signed-only forwarding against a district cache, dedup, per-terminal and per-neighbor quotas, expiry, unknown-origin quota (§19.2, §19.4) | Valid-credential spam to quota; enrollment is the real perimeter (§21.3). RF flooding is jamming, below |
@@ -260,12 +310,12 @@ honest.
 | Compromised POS terminal | Certified hardware key, caps, counters, audit chain, snapshot-age good faith, revocation and emergency notices (§21.3, §27.5) | Can refuse, delay, learn its own customers' metadata and accept fraud to its guaranteed aggregate; cannot alter a payer instruction, forge an acknowledgment or debit anyone |
 | Colluding or fake merchant | Enrolment quality, turnover-based guarantee limits, velocity limits, aggregate fund limits, delayed release above baseline, acquirer liability (§21.3, §27.7) | Offline acceptance always pays some fraud; bounded, attributable and priced, never zero. Eligibility enrollment is a peacetime target in Mode C |
 | Substituted code / impostor till | Terminal-signed invoice; certified merchant name and amount displayed and spoken before PIN (§19.3, §21.2) | A payer who does not look or listen; reduced, not removed |
-| Relay withholding / eclipse | Many egress points, multi-path carriage, dedup, expiry, state unknown, reconciliation (§3.7, §18.3) | A fully eclipsed area degrades to Mode B, card and cash; liveness is not guaranteed |
-| Fake egress point | Egress is a certified role; envelopes encrypted to the institution; copies kept until acknowledgment or expiry; acknowledgment-rate routing-around (§21.5, §29.3) | Wasted checkout deadlines and harvested metadata in a clean-circle outage |
-| Compromised gateway | Mutual TLS to pinned participant ingress, hardware-held short-lived credential, quotas, online revocation; payment security is end-to-end and prior to the gateway (§29.3) | Censorship, delay, reordering, metadata and quota-soft reverse state (§19.11). Not money — provided keys it never held stay never held |
+| Relay withholding / eclipse | Many egress points, sequential retry by another gradient, carriage, dedup that re-forwards retries, expiry, state unknown, reconciliation (§3.7, §18.3, §19.11) | A fully eclipsed area degrades to Mode B, card and cash; liveness is not guaranteed |
+| Fake egress point | Egress is a certified role; envelopes encrypted to the institution; stored bytes kept until acknowledgment or expiry and retried by another gradient; acknowledgment-rate routing-around (§19.11, §21.5, §29.3) | Wasted checkout deadlines and harvested metadata in a clean-circle outage |
+| Compromised gateway | Mutual TLS to pinned participant ingress, hardware-held short-lived credential, quotas, online revocation; payment security is end-to-end and prior to the gateway (§29.3) | Censorship, delay, reordering, metadata, and flooding ingress up to its quota (§19.11, §29.3). Not money — provided keys it never held stay never held |
 | Revocation staleness | Exact sorted snapshots, additive deltas, emergency notices, guarantee decay, refuse age, institution suspension (§27.4–§27.5, §28.2) | Exposure window = snapshot age + validity, bounded by caps; jamming ages snapshots exactly when clones are worth most (§11) |
 | Stolen device or card | Small unrefillable purse, per-payment user authentication, PIN try limits, velocity, revocation, key separation (§29.1) | Loss up to the loaded amount, like cash; revocation offline is always late |
-| Coercion of the person | Caps the moment cannot rewrite, no offline loading or limit increase, purse pays only certified merchant terminals, no offline person-to-person or cash-out (§29.1) | A victim can be forced to buy goods or reveal a PIN. No duress PIN, for stated reasons; this design bounds money, it does not protect bodies |
+| Coercion of the person | Caps the moment cannot rewrite, no offline loading or limit increase, purse value is redeemable only through an enrolled, named merchant at clearing — a passive card does not itself authenticate the terminal (§29.1) — no offline person-to-person or cash-out | A victim can be forced to buy goods or reveal a PIN. No duress PIN, for stated reasons; this design bounds money, it does not protect bodies |
 | Organized fraud and fake identities | Pre-funding (the load is the fraudster's own money unless stolen), person-level provisioning limits, cooling periods, attested devices, cluster detection at clearing (§15.4, §21.4) | Blast radius multiplies with identities obtained; fund farming is bounded by aggregates and the §11.1 loss order, not prevented |
 | Insider or issuer provisioning fraud | Attestation verified at provisioning, issuer bears its provisioning risk, risk-adjusted fund contributions, supervision and audit (§15.3, §29.2) | No envelope format fixes an issuer that mints purses; suspension of that institution is the scheme-level answer (§27.4) |
 | Policy-bundle or directive key compromise | Threshold keys, tighten-only duty keys, hard ceilings refused by the terminal however well signed, monotonic ids, hash-chained history, short directive validity (§27.4, §28.1) | A compromised duty quorum can make a region careful for 72 h; a compromised scheme quorum is a scheme crisis with a firmware-and-ceremony recovery, declared rather than minimized |
@@ -314,10 +364,16 @@ or ongoing war are the primary adaptation case: where payment communications may
 denial-of-service against banks, strikes on the power system, severed
 undersea cables, navigation interference — the degraded mode must be
 planned, capped, exercised and legally allocated in peacetime. Ukraine
-engineered payment continuity under invasion and blackouts, Taiwan
-debates dual-offline money against financial war, and northern-European
-states now treat payment continuity as civil preparedness after Baltic
-cable damage. The concept's three modes map directly onto that need:
+engineered payment continuity under invasion and blackouts; in Taiwan,
+dual-offline money against financial war is a **debate, not a program** —
+the argument is in a banking-institute article, while the central bank's
+April 2026 report saw no urgent need for a retail CBDC, kept research and
+pilots, and found offline payment tested but not yet mature (§24); and
+northern-European states now treat payment continuity as civil
+preparedness after Baltic cable damage — Nordic countries and Estonia
+planned an offline card system after cable damage (reported May 2025),
+Eesti Pank requires alternatives if cables are damaged, and a live
+exercise ran in June 2026 (§13, §24). The concept's three modes map directly onto that need:
 no single link to cut, bounded offline value, essentials first.
 
 ## 8. What this concept does not prove
@@ -738,9 +794,9 @@ counter inconsistency that indicates a defect or a clone, storage
 failure despite the reservation, and a merchant who refuses anyway.
 
 **Receipts.** Acceptance returns a terminal-signed **acceptance
-receipt** (97 bytes: version, flags, claim hash, result, terminal id,
-terminal time, policy id, signature — a local object, never relayed,
-§19). Refusal after debit must return the same object with a refusal
+receipt** (type 21, 97 bytes: `version_type` 1, `flags` 1, claim hash 16,
+result 1, `terminal_id` 8, terminal time 4, `policy_id` 2, signature 64
+— a local object, never relayed, §19.1). Refusal after debit must return the same object with a refusal
 result, which is a **binding waiver**: a merchant who signs it and later
 presents the claim has committed documented fraud, and clearing rejects
 the claim or claws it back on the waiver alone. The payer device retains
@@ -968,7 +1024,7 @@ pre-signed policy bundle verifiable offline, with objective triggers
 (study values: ≥30 min without connectivity, valid bundle, trusted
 time, revocation snapshot within the decay table), 72 hours as a renewal interval rather than a cliff, extension and sunset below, and anti-flapping hysteresis. Civil defense owns the
 essentials list; the operator owns caps, queues and settlement. Mode
-B suspension authority travels as signed priority-0 policy. Exercises
+B suspension authority travels as signed queue-0 directive (§27.4). Exercises
 are part of the design: quarterly tabletop, semiannual live, annual
 national with a clone-and-core-failure red team — a degraded mode
 never exercised does not exist. Loss allocation belongs in scheme
@@ -1028,7 +1084,7 @@ objects; nothing requires news from outside.
 4. **Sunset bites on reconnection or stand-down.** On authenticated
    reconnection stable for **60 minutes** (H, the anti-flapping term), or
    on a signed stand-down or suspension policy however it arrives —
-   including by mesh, as priority-0 traffic (§12) — new Mode B acceptance
+   including by mesh, as queue-0 traffic (§27.2) — new Mode B acceptance
    ends after a **6-hour** grace (H) for queues and checkouts in progress,
    presentment begins (§11.3), snapshots and bundles refresh, and Mode A
    drains its queue before standing down. A stand-down signed by the
@@ -1199,8 +1255,13 @@ during an outage is worth little.
   risk-adjusted guarantee fund, state for gateways and inclusion
   cards, no citizen fee and no merchant surcharge; rejected
   alternatives on the record. Central hypothesis ~R$ 1.39 per
-  inhabitant/year for the system (v0.5 repricing, §15.2), and ~R$ 4.21 all-in once the float's
-  opportunity cost is counted, which dominates. Not a budget: §15.7
+  inhabitant/year — national components (scheme, participants, cards)
+  plus a **named-district** fixed backbone, divided by 213 million
+  inhabitants as a cost-sharing denominator, not a coverage claim
+  (§15.2) — and ~R$ 4.21 all-in once the float's opportunity cost is
+  counted, which dominates. Purchased backbone coverage of 10,000 km²
+  instead of named districts would be ~R$ 2.30 per inhabitant/year for
+  the system, ~R$ 5.12 with the float (H, §15.2). Not a budget: §15.7
   names the operator-held numbers still missing.
 - **Adoption before the crisis:** pre-funding is still the weak point,
   and §15.4–§15.6 specify the design against it — consented auto-top-up
@@ -1218,7 +1279,7 @@ during an outage is worth little.
 Hybrid-war lessons as requirements: continuity engineered in
 peacetime (Ukraine), power as first dependency, rerouting absorbs
 cable damage while exercises expose human failure (Baltic/northern
-Europe), strategic agreement is not deployment (Taiwan: dual-offline money
+Europe, sourced in §24), debate is not a program (Taiwan: dual-offline money
 argued in the financial-war debate, while the central bank's April 2026
 report saw no urgent need to issue a retail CBDC and kept research and
 pilots, §24). Planned, capped, exercised and
@@ -1404,7 +1465,7 @@ One-off build, **hypothesis, central scenario** (basis in parentheses):
 | Participants (mutualised) | Wallet/purse provisioning, attestation, auto-top-up, offline verification, deferred presentment, fraud and dispute handling, app UX. Hypothesis: 50–150 distinct stacks × R$ 1–4 M, plus configuration/testing across ~900 participants | 350 |
 | Acquirers / terminal estate | Relay and offline-acceptance firmware per model/stack, laboratory certification and re-test, over-the-air rollout. Hypothesis: 20–60 stacks × R$ 0.5–2 M. No hardware | 60 |
 | Public gateways | Hypothesis: 2,000–10,000 LoRa/fixed gateways × R$ 2,000–8,000 installed with backup power, repriced in v0.5: a 500k city needs 11 SF7 areas at 5% occupancy, not v0.4's roughly seven (§5), so the central line scales 30 × 11/7 ≈ 47 | 47 |
-| Fixed backbone | New in v0.5 as a requirement, not a preference: background phones at 10–15 hops do not reliably answer inside a checkout (§9), so districts where Mode A is claimed need powered fixed relay points. Hypothesis: 20,000 points × R$ 2,500 installed central (range 10,000 × R$ 1,500 = R$ 15 M to 30,000 × R$ 4,000 = R$ 120 M, H) | 50 |
+| Fixed backbone | A requirement, not a preference: background phones at 10–15 hops do not reliably answer inside a checkout (§9), so districts where Mode A is claimed need powered fixed relay points. **20,000 purchased gap-filling points (H) on top of firmware-enabled POS/routers** — enabled nodes are the terminal-firmware line above, bought points are this line, and the two must never be conflated. Hypothesis: 20,000 × R$ 2,500 installed central (range 10,000 × R$ 1,500 = R$ 15 M to 30,000 × R$ 4,000 = R$ 120 M, H). At §18.2's 16–28 fixed nodes/km² (300 m links) the bought points alone cover 20,000/28 ≈ 714 km² to 20,000/16 = 1,250 km²: **a named-district program, not national coverage** (denominator below) | 50 |
 | Inclusion cards | Hypothesis: 10 million offline cards × R$ 20 delivered (chip card, personalization, distribution and enrollment dominate; the plastic is the cheap part). Riding existing benefit/social cards lowers this. 10 million is a first tranche, not the whole excluded population of §15.1.8; mass issue is in the high scenario | 200 |
 | Communication, training, audit | Merchant and citizen communication that acceptance is conditional (§11), support scripts, independent security review, first exercises | 60 |
 | **Total one-off** | over a 3–4 year build (780 − 30 + 47 + 50) | **~847** |
@@ -1417,20 +1478,62 @@ and connectivity R$ 16 M/yr (10 × 11/7, rounded) and fixed-backbone maintenance
 R$ 20 = R$ 40 M/yr; exercises, audit and communication R$ 20 M/yr;
 guarantee-fund administration and expected ordinary losses R$ 10 M/yr
 (capital is separate, §15.3). **Total ~R$ 211 M/yr**, plus the build
-amortized over ten years (R$ 84.7 M/yr) = **~R$ 296 M/yr all-in** (hypothesis, central). The v0.5 increase is not inflation of scope: it is v0.4's gateway count and phone-latency claim corrected, and a district that does not buy the backbone must not claim checkout-scale Mode A there.
+amortized over ten years (R$ 84.7 M/yr) = **~R$ 296 M/yr all-in** (hypothesis, central: national components plus the named-district backbone below). The v0.5 increase is not inflation of scope: it is v0.4's gateway count and phone-latency claim corrected, and a district that does not buy the backbone must not claim checkout-scale Mode A there.
+
+**The backbone's denominator, stated because v0.5 priced it without one.**
+Enabled is not bought. Firmware-enabled POS terminals and shop routers
+cost the acquirer line above and may, district by district, already reach
+§18.2's density — 16 fixed nodes/km² for bare percolation at 300 m, 28
+for robust mean degree — but no public census says where they do (§20.4),
+and a claim may not rest on a census nobody ran. What the central
+scenario **buys** is therefore the only coverage it may claim outright:
+20,000 gap-filling points ÷ 28–16 nodes/km² = **~714–1,250 km² of named
+districts** — at §18.3's hypothesis of a 500k city in 100 km²
+(5,000 inhabitants/km²), roughly seven to twelve such cities' worth of
+area, or ~3.6–6.3 million inhabitants at that density, chosen as
+isolation-prone districts rather than whole cities in practice.
+Districts outside the named program do not claim checkout-scale Mode A;
+they get the card baseline, Mode B, carriage and whatever enabled nodes
+happen to do, unclaimed. A larger claim requires counting enabled nodes
+in that district, in peacetime, and publishing the count (§15.6) — or
+buying the difference, at the arithmetic that follows.
+
+Purchased coverage scales linearly and is priced here so no reader has
+to guess (all H, R$ 2,500 per installed point, maintenance 20% of build
+per year as above): **R$ 40,000–70,000 per km²** (16–28 × R$ 2,500), i.e.
+R$ 40–70 M one-off per 1,000 km². A **10,000 km² purchased-coverage
+scenario** — one hundred 500k-city areas at §18.3's density, ~50 million
+inhabitants at that density, still not the whole country and not labeled
+as it — is 160,000–280,000 points and **~R$ 400–700 M one-off** for the
+backbone alone. Substituting the robust end (280,000 points, R$ 700 M,
+R$ 140 M/yr maintenance) for the central backbone line: one-off
+847 − 50 + 700 = R$ 1,497 M, recurring 211 − 10 + 140 = R$ 341 M/yr,
+all-in 1,497/10 + 341 = **~R$ 491 M/yr, ~R$ 2.30 per inhabitant/year**
+(213 M), and ~R$ 5.12 with the central float below. At the percolation
+end (160,000 points) the same substitution gives ~R$ 401 M/yr, ~R$ 1.88
+per inhabitant, ~R$ 4.70 with the float. What a country calls "national"
+purchased coverage is a policy choice of how many square kilometers of
+named districts to buy; this document supplies the price per square
+kilometer and refuses to baptize any of these scenarios as the country.
+Gateways scale with the same choice and are not re-derived here: the
+2,000–10,000 gateway hypothesis belongs to the named-district program,
+and a 10,000 km² program must re-price gateways, siting and power with
+it — the backbone-only substitution above is a floor for that scenario,
+declared as one.
 
 Sensitivity, same arithmetic, only the hypotheses moved:
 
 | Scenario | One-off | Recurring/yr | All-in/yr (build/10 + recurring) | Per inhabitant/yr (213 M, §9) | Per Pix transaction (80 bn, §9) |
 |---|---|---|---|---|---|
 | Low: high mutualization, cards ride existing programs, few gateways | R$ 350 M | R$ 90 M | R$ 125 M | **R$ 0.59** | 0.16 centavo |
-| Central | R$ 847 M | R$ 211 M | R$ 296 M | **R$ 1.39** | 0.37 centavo |
+| Central: national components + named-district backbone (~714–1,250 km² bought) | R$ 847 M | R$ 211 M | R$ 296 M | **R$ 1.39** | 0.37 centavo |
+| Purchased coverage 10,000 km², robust density (H; backbone substitution only, a floor — see above) | R$ 1,497 M | R$ 341 M | R$ 491 M | **R$ 2.30** | 0.61 centavo |
 | High: weak mutualization, mass card issue, partial terminal remediation, heavier support | R$ 2,000 M | R$ 450 M | R$ 650 M | **R$ 3.05** | 0.81 centavo |
 
 Read against the anchor: the central scenario costs about 3.7× the
 central rail's own cost-recovery fee per transaction (0.37 vs 0.10
 centavo), which is the correct order of magnitude for "the edges are
-where the money is", and about R$ 1.39 per inhabitant per year (hypothesis, central). These
+where the money is", and about R$ 1.39 per inhabitant per year (hypothesis, central, named-district backbone; R$ 2.30 in the 10,000 km² purchased-coverage scenario). The per-inhabitant figure divides by the whole population because the levy would; it never means the whole population is covered by bought backbone. These
 are planning hypotheses with a stated basis, not measurements; the
 low scenario now means fewer districts claim Mode A at all, not the same coverage cheaper; the high scenario exists precisely because participant integration
 estimates in every comparable program (§15.1.2) have been the
@@ -1445,13 +1548,13 @@ M/yr — more than twice the entire system cost** — R$ 2.82 per
 inhabitant per year, borne by purse holders. Low case (40 M × R$ 50 ×
 8%) is R$ 160 M/yr; high case (100 M × R$ 150 × 12%) is R$ 1.8
 billion/yr. Total social cost, central: R$ 296 M + R$ 600 M =
-**~R$ 896 M/yr, ~R$ 4.21 per inhabitant per year** (hypothesis, central). This is exactly
+**~R$ 896 M/yr, ~R$ 4.21 per inhabitant per year** (hypothesis, central, named-district backbone). This is exactly
 the cost of cash in a wallet, made visible. Consequences adopted in
 §15.4: a low default target, no encouragement to load the maximum,
 instant unload while online, automatic return of idle value, and the
 float held so that its seigniorage funds the scheme rather than
 becoming an unpriced gift to intermediaries. Any version of this
-concept that quotes only the R$ 1.39 is advertising, not engineering.
+concept that quotes only the R$ 1.39 — or quotes it without "named districts" attached — is advertising, not engineering. With the float, the 10,000 km² purchased-coverage scenario is ~R$ 491 M + R$ 600 M = ~R$ 1,091 M/yr, ~R$ 5.12 per inhabitant per year (H).
 
 ### 15.3 Who pays (named, with the rejected alternatives)
 
@@ -1595,8 +1698,10 @@ attack — which is why the default is R$ 100 and not R$ 0.
    has, no new central database of purses, and the residual
    multiplication declared as a fund-sizing input, not denied.
 5. **Expiry rotates credentials, never confiscates money.** Load
-   epochs and 90-day credential rotation (§10) renew automatically
-   while online. Value on an expired credential is not lost: after the
+   epochs, 90-day credential rotation and **35-day T1 token life**
+   (§10, §20.5) renew automatically while online; a T1 purse offline
+   past 35 days is expired tokens, not a purse, and the shorter life
+   is the priced cost of the profile with no clock in hardware. Value on an expired credential is not lost: after the
    presentment deadline (§11) it returns to the account. A device
    offline past its credential life refuses Mode B (§10 snapshot
    decay) — the money survives, the offline capability does not, and
@@ -1623,7 +1728,7 @@ attack — which is why the default is R$ 100 and not R$ 0.
 the purse is empty and the design says so — Mode A still transports a
 normal payment if any path to connectivity exists, and cash and
 offline cards remain complements (§14). This concept does not lend,
-and pretending otherwise would be the false promise §2 refuses. The
+and pretending otherwise would be the false promise §1 refuses. The
 policy answer, if a country wants one, is outside the payment scheme:
 a social-policy load onto the inclusion card, decided and funded as
 social policy (§15.3.4), not smuggled into scheme rules.
@@ -1760,8 +1865,9 @@ Additional v0.5 readiness metrics, same denominator discipline: eligible-outlet 
   assessment; this design's honest position is complementarity
   (§14), not superiority on every axis.
 - **"The float makes it not worth it."** The strongest objection, and
-  it is quantitative: ~R$ 4.21 per inhabitant (hypothesis, central) per year all-in,
-  central scenario, for insurance against episodes whose frequency
+  it is quantitative: ~R$ 4.21 per inhabitant per year all-in (hypothesis, central:
+  national components plus named-district backbone, §15.2; ~R$ 5.12 in
+  the 10,000 km² purchased-coverage scenario), for insurance against episodes whose frequency
   nobody can state honestly. Against it: cash insurance also costs
   (§15.1.5), the peacetime no-signal use (§15.5.1) returns value
   daily, and the default target can be lowered if a society prices
@@ -1769,7 +1875,7 @@ Additional v0.5 readiness metrics, same denominator discipline: eligible-outlet 
   premium is worth paying; it makes the premium visible, which is the
   precondition for a democratic decision about it.
 
-### 15.8 What this closes, and what stays open
+### 15.8 What this closes, and what belongs to the world after it
 
 Closed at concept level: cost allocated by actor with public anchors
 and labeled hypotheses; a named payer for every line, with rejected
@@ -1780,12 +1886,14 @@ return; inclusion by card; peacetime adoption and published readiness
 metrics. §14 points here for both objections, with the residuals
 below declared rather than closed by assertion.
 
-Still open, because only the operator, participants and a legislature
-hold the answers: real integration and fleet-updatability costs;
+Post-concept limits, never gates (§26), because only the operator,
+participants and a legislature hold the answers: real integration and fleet-updatability costs;
 secure-element penetration; the legal form of the levy, the segregated
 float and its seigniorage; whether a social-policy card load exists;
-and the political decision that the insurance premium in §15.7 is
-worth paying. None of these is a reason to leave the concept's own
+which districts are named for bought backbone and how many square
+kilometers a country chooses to buy (§15.2 prices the square
+kilometer; it does not choose the map); and the political decision
+that the insurance premium in §15.7 is worth paying. None of these is a reason to leave the concept's own
 arithmetic undone, and none is claimed as done here.
 
 ## 16. RF jamming: honest physics and layered mitigation
@@ -1910,7 +2018,7 @@ jamming is lying. This one does not: see §16.3.
    A phone or POS that physically leaves the jammed area — a bus, a
    delivery rider, a merchant walking two blocks — is a relay no jammer
    can follow everywhere. Specified: opportunistic carriage with the
-   same opaque-relay rules, priority-0 first, expiry respected. This is
+   same opaque-relay rules, §27.2 queue order (directives and notices first, then essentials), expiry respected. This is
    the payments analogue of the Ukraine lesson: when radio is denied,
    move matter, not waves. Latency is minutes to hours; the three-clock
    design (§9/§11) already separates checkout decision from transport,
@@ -2370,9 +2478,17 @@ interoperability testing and independent cryptographic review.
 
 Binary, big-endian, fixed length per version and type, no optional fields,
 no type-length-value, no text except the one field that must be text (the
-merchant display name, §19.3). There is no `length` field anywhere: the
-length follows from version and type, and a redundant field is only a
-second source of truth that can disagree. Money is integer centavos in
+merchant display name, §19.3) — with the counted-length exceptions
+declared here, as §28 declares its own: the fragment manifest
+(16 + 8·`count` bytes, §19.6), the emergency revocation notice (89 B plus
+the entries its `count` and `entry_class` name, §27.5), and the policy
+bundle, revocation snapshot and delta (§28). A fragment's payload length
+is derived from its manifest, never claimed per fragment. There is no
+`length` field in any fixed object: the length follows from version and
+type, and a redundant field is only a second source of truth that can
+disagree. A counted exception carries its count (and `total_length` where
+§19.6 or §28 names one), and a receiver rejects any object whose actual
+length does not follow exactly from that count and class. Money is integer centavos in
 3 bytes (maximum R$ 167,772.15, far above every cap here, so overflow is
 a format error, not a policy question); an amount of zero is a format
 error in every payment object. Times are unsigned 32-bit Unix seconds.
@@ -2384,18 +2500,55 @@ tax id, phone number or account number; a terminal id is stable (§19.7).
 `policy_id` is monotonic and never wraps: exhausting 65,535 bundles is a
 scheme version change, not a rollover.
 
-`version_type` is 4 bits version (this section is wire version 2; v0.4
-objects are a different version and are dropped, not translated), 4 bits
+`version_type` is 2 bits version (this section is wire version 2; v0.4
+objects are a different version and are dropped, not translated), 6 bits
 type: 1 invoice, 2 Mode A envelope, 3 payer instruction, 4
 acknowledgment, 5 Mode B applet claim, 6 Mode B limited-use claim, 7
 credential certificate, 8 terminal certificate, 9 token certificate, 10
 fragment manifest, 11 fragment, 12 retransmission request, 13 policy
-bundle, 14 revocation snapshot, 15 audit record. An unknown version or
-type is dropped, never best-effort parsed. `flags`: bit 0 essentials
-priority claimed, bits 1–2 signing profile of *the signer of this object*
-(E or P, §10 — v0.4 left whose profile it was ambiguous, and an envelope
-has two signers), bits 3–4 mode offered (invoice only), remaining bits
-zero, and non-zero reserved bits are a format error.
+bundle, 14 revocation snapshot, 15 audit record, 16 gradient beacon, 17
+relay certificate, 18 coordination, 19 directive, 20 emergency
+revocation notice, 21 acceptance receipt, 22 revocation delta, 23 gateway
+certificate. Types 24–63 are unassigned; assigning one is a specification
+change, not a bundle parameter. (v0.5 spent 4 bits on version and left its
+own beacon, directive and audit objects with no type at all; 2 bits of
+version is enough for a format that drops what it does not know.) An
+unknown version or type is dropped, never best-effort parsed.
+
+`flags` has exactly one definition, here, and every object below uses it:
+**bits 0–1 queue, derived from type first** (§27.2). Queue 0 is only the
+directive (type 19) and the emergency revocation notice (20); queue 2 is
+only coordination (18) and the gradient beacon (16); queues 1 (essential)
+and 3 (normal) are only payments and their acknowledgments — invoice,
+envelope, payer instruction, acknowledgment and the Mode B claims
+(types 1–6). Any other type-and-queue combination is a format error,
+dropped at the format check before any authentication state is written
+(§19.4): bits never promote an object across types, so a signed
+coordination message or beacon claiming queue 0 is malformed, not urgent,
+and a payment claiming queue 0 or 2 likewise. In objects that are never
+in a relay queue — certificates, audit record, acceptance receipt, policy
+bundle, snapshot and delta, the last three distributed by sync and
+carriage rather than §27.2's queues (§28) — the bits are zero, carry no
+queue meaning, and non-zero is a format error, the type deciding handling;
+the manifest, fragment and retransmission request carry no `flags` at
+all. **Bit 2 Mode C** (the object was issued under Mode C rules; in a mode
+transition record, the state after the transition, §19.5). **Bit 3 signing
+profile** (0 = E, 1 = P, §10): in certificates (types 7, 8, 9, 17, 23) it
+is the subject key's profile — the key the certificate certifies — and the
+signer's profile is in the policy bundle's entry for the signer key; in
+every other object it is the signer's. An envelope has two signers, and
+each signed part names its own. (v0.6 defined bit 3 as the signer's and
+then used it as the terminal key's in the terminal certificate, whose
+signer is the acquirer; two faithful implementations diverged, §25.)
+**Bits 4–5 mode offered** (invoice only) **or signer class** (coordination
+and beacon only), else zero; **bits 6–7 zero**, and non-zero reserved bits
+are a format error. Within payments, the choice between queue 1 and 3 in
+`flags` is still a claim, never a fact: the relay checks it against the
+cached certificate (§19.4), and demotion changes the local queue, never
+the wire bytes. The invoice is where 1-or-3 is first claimed; the payer
+instruction and the Mode B claim copy it, the envelope carries the value
+the terminal checked, and the acknowledgment inherits the envelope's
+(§19.2–§19.3, §19.5) — no object invents its own queue downstream.
 
 Signatures are 64 bytes in both profiles (Ed25519, or ECDSA P-256 as raw
 r‖s over SHA-256 with low-s required and a deterministic or hedged nonce
@@ -2416,10 +2569,15 @@ inside the signed bytes, or is bound to one that does, §19.5):
 | `pix-mesh/2/claim-applet` | Mode B applet claim, all fields |
 | `pix-mesh/2/claim-limited-use` | `token_id` from the token certificate, then the claim (binding the claim to its token at no wire cost) |
 | `pix-mesh/2/certificate-credential` / `-terminal` / `-token` | the three certificates |
-| `pix-mesh/2/policy-bundle` / `pix-mesh/2/revocation-snapshot` / `pix-mesh/2/audit-record` | bundle, snapshot, hash-chained audit record |
+| `pix-mesh/2/policy-bundle` / `pix-mesh/2/revocation-snapshot` / `pix-mesh/2/revocation-delta` / `pix-mesh/2/audit-record` | bundle, snapshot, additive delta, hash-chained audit record |
+| `pix-mesh/2/beacon` / `pix-mesh/2/certificate-relay` / `pix-mesh/2/certificate-gateway` | gradient beacon signed part (the chain value travels outside), relay and gateway certificates |
+| `pix-mesh/2/coordination` / `pix-mesh/2/directive` / `pix-mesh/2/revocation-notice` / `pix-mesh/2/acceptance-receipt` | Mode C coordination, directive, emergency notice, local receipt or waiver |
 
-The one mutable field in the whole design is `ttl`, on the two relayed
-objects. It is outside every signature, outside every associated-data
+The one mutable field in the whole design is `ttl`, on the relayed
+objects that carry one (envelope, acknowledgment, coordination,
+directive, notice), plus the beacon's hash-chain value, which changes
+only by hashing forward (§19.11) and is outside the signature by
+construction. It is outside every signature, outside every associated-data
 string and outside every identifier hash, and trusted for nothing except
 stopping loops: a relay that inflates it buys circulation until expiry,
 bounded by dedup and quotas, and nothing else.
@@ -2481,7 +2639,7 @@ both sides already hold (§12); nothing below needs connectivity.
 
 1. **Invoice.** The terminal issues the 117-byte invoice (§19.3) with a
    fresh 12-byte random challenge, single use across *both* modes,
-   amount, payee, terminal, mode offered, essentials priority claimed,
+   amount, payee, terminal, mode offered, essential queue claimed,
    `issued_at`, a short checkout `expires_at`, and `policy_id`, signed
    with its certified key. With it, on first contact, its terminal
    certificate (117 + 178 = 295 B worst case, a multi-frame optical code
@@ -2506,7 +2664,7 @@ both sides already hold (§12); nothing below needs connectivity.
 
    | Field | B | Source of truth |
    |---|---|---|
-   | `version_type` / `flags` | 1+1 | type 3; payer's profile, priority copied from the invoice |
+   | `version_type` / `flags` | 1+1 | type 3; payer's profile, queue copied from the invoice |
    | `scheme_id` | 2 | policy bundle |
    | `credential_id` / `counter` | 16+4 | payer credential; monotonic per credential |
    | `destination_institution` / `recipient_key_id` | 4+4 | the credential's issuer; its HPKE key valid now, from the bundle |
@@ -2534,16 +2692,18 @@ both sides already hold (§12); nothing below needs connectivity.
    decoration); (b) payer signature under the certificate key, profile
    matching the certificate; (c) core equals this terminal's own
    outstanding invoice, field by field — `invoice_hash`, terminal, payee,
-   amount, policy, priority — and the challenge is unused and unexpired;
+   amount, policy, queue — and the challenge is unused and unexpired;
    (d) `destination_institution` is the certificate's issuer and
    `recipient_key_id` names that institution's HPKE key valid at the
    invoice time, so the envelope cannot be addressed to a key the payer
-   never chose; (e) `expires_at` is exactly invoice time plus policy
-   transport validity; (f) amount within the policy Mode A cap and this
+   never chose; (e) `payer_expires_at` is inside that interval — after now and at
+   most `invoice.issued_at` plus the bundle's maximum transport
+   validity, the payer being allowed to shorten it (canonical semantics
+   below); (f) amount within the policy Mode A cap and this
    terminal's per-payer limit; (g) counter non-zero and greater than any
    counter this terminal has seen from this credential (a local check
-   only; global freshness is the institution's, below); (h) essentials
-   priority only if this terminal's own certificate allows it (§19.4).
+   only; global freshness is the institution's, below); (h) essential
+   queue 1 only if this terminal's own certificate allows it (§19.4).
    Then, atomically with acceptance, the challenge is marked used for
    both modes. **What the terminal signature therefore attests is exactly
    (a)–(h) at the snapshot age it held. It does not attest balance,
@@ -2581,7 +2741,7 @@ both sides already hold (§12); nothing below needs connectivity.
    idempotency below is not the envelope id.
 
 Outer header, 45 B: `version_type` 1, `flags` 1 (terminal's profile,
-priority), `envelope_id` 16, `destination_institution` 4,
+queue), `envelope_id` 16, `destination_institution` 4,
 `recipient_key_id` 4, `terminal_id` 8, `issued_at` 4 (terminal trusted
 time at sealing), `expires_at` 4 (the payer-signed value), `policy_id` 2,
 `ttl` 1. Then `enc` 32, ciphertext 177 + 16 tag, terminal signature 64.
@@ -2592,7 +2752,7 @@ certificates.
 **At the institution**, where live facts exist: open the seal with the
 named key; check the associated data against the header received; verify
 the payer signature against the credential on file; check core against
-header (institution, key id, terminal, expiry, policy, priority) — a
+header (institution, key id, terminal, expiry, policy, queue) — a
 terminal that sealed some other instruction under this header fails here,
 which is the bound on a lying terminal: denial and delay, not a different
 payment; check expiry by the settlement system's trusted time (§3.7),
@@ -2635,8 +2795,7 @@ terminal with a fast clock could make the payer's expiry be born late.
 bundle's maximum transport validity; the payer may shorten it, and the
 terminal accepts the interval, not only equality. It is not the invoice's
 checkout deadline (30–120 s): the three clocks of §9 stay separate.
-`flags` is one byte: profile 1 bit, queue 2 bits, Mode C 1 bit, reserved
-zero. Essentials eligibility in the terminal certificate is **one bit**
+`flags` is §19.1's single definition and is not redefined here. Essentials eligibility in the terminal certificate is **one bit**
 (§27.1), the rest of that byte zero; no category code travels. The
 `terminal_id` is stable for the certificate's life, which is what makes
 district-cache verification and revocation by `terminal_id` (§27.5, §28.2)
@@ -2649,7 +2808,7 @@ the terminal can perform for itself. The leakage price is declared in
 ### 19.3 Invoice, acknowledgment, certificates
 
 **Invoice, 117 B**: `version_type` 1, `flags` 1 (terminal's profile,
-priority claimed, mode offered), `scheme_id` 2, `terminal_id` 8,
+queue claimed, mode offered), `scheme_id` 2, `terminal_id` 8,
 `payee_id` 16, `amount_cents` 3, `challenge` 12 (random, single use
 across both modes — accepting a Mode B claim burns the challenge for
 Mode A and the reverse, so one checkout can never be paid twice in two
@@ -2675,14 +2834,17 @@ cannot read its acknowledgment and must reconcile by status query
 (§3.7); storing the key is part of storing the envelope.
 
 Header, 44 B, in clear: `version_type` 1, `flags` 1 (institution signer's
-profile; priority inherited from the envelope), `envelope_id` 16,
+profile; queue inherited from the envelope), `envelope_id` 16,
 `terminal_id` 8 (the destination — this is what makes it routable),
 `institution_id` 4, `signer_key_id` 4 (the institution's acknowledgment
 signing key in the policy bundle), `issued_at` 4, `expires_at` 4, `ack_seq`
 1, `ttl` 1. Then a 12-byte random nonce, ChaCha20-Poly1305 (RFC 8439)
-under `ack_key` over 9 bytes of plaintext — `result` 1 (settled, rejected,
-already settled with the original outcome, expired before presentment,
-counter conflict), `settled_at` 4, `amount_cents` 3, `reason` 1 — plus the
+under `ack_key` over 9 bytes of plaintext — `result` 1 (settled; rejected; already decided, with the original
+outcome; **received and queued, not settled** (§11.5 — the core-down
+answer, which must never be renderable as paid); expired before
+presentment; counter conflict; **too old for the counter window**
+(§19.8, distinguished from replay because the merchant's remedy and the
+metrics differ)), `settled_at` 4, `amount_cents` 3, `reason` 1 — plus the
 16-byte tag, associated data `pix-mesh/2/acknowledgment-ad` ‖ 0x00 ‖
 header except `ttl`. Then the institution's 64-byte signature over the
 header except `ttl`, the nonce and the ciphertext. Total
@@ -2722,11 +2884,13 @@ Routing back: a relay that forwarded an envelope keeps soft state —
 `envelope_id`, the neighbor it came from, expiry — and an acknowledgment
 prefers that reverse path. Soft state is an optimisation, never a
 requirement: where it is missing (restart, another route, physical
-carriage), the acknowledgment is directed toward `terminal_id` by
-district cache and soft reverse state (§19.11) under the same quotas and TTL as any
-relayed object. Acknowledgments are small, signed and finite per
-envelope, which is what makes the fallback affordable; an unbounded
-acknowledgment flood would not be.
+carriage), the acknowledgment is not flooded and not
+directed by guesswork: §19.11's rule applies — the terminal resends the
+stored envelope bytes after a policy timeout, settlement idempotency
+returns the original outcome with a new `ack_seq`, and the resent
+envelope rebuilds reverse state along whatever path works now.
+Acknowledgments are small, signed and finite per envelope; an unbounded
+acknowledgment flood would not be, which is why there is none.
 
 **Terminal certificate, 177 B (E) / 178 B (P), field by field:**
 
@@ -2768,7 +2932,7 @@ institution's HPKE recipient and acknowledgment signing keys, its signing
 ceremony, size and rollover are scheme-critical (§23.4), and a participant
 joining between bundles waits for the next one.
 
-Acknowledgment return routing is §19.11: soft reverse state left by the envelope, never flooding as a normal fallback; loss is healed by resending the same envelope bytes (idempotent, new `ack_seq`), not by flooding acknowledgments.
+Acknowledgment return routing is §19.11: reverse state left by the envelope where it exists, never flooding as a normal fallback; loss is healed by resending the same envelope bytes (idempotent, new `ack_seq`, and a seen-set that re-forwards a retry instead of strangling it, §19.4), not by flooding acknowledgments.
 
 ### 19.4 Relay procedure
 
@@ -2776,8 +2940,10 @@ In order, drop on first failure and count the reason. The order is a
 security property, not a style: nothing unauthenticated may write state
 that can block something authenticated.
 
-1. **Format.** Version, type, exact length for the type, reserved bits,
-   non-zero amounts where visible, `ttl` non-zero.
+1. **Format.** Version, type, exact length for the type (or the exact
+   counted length of §19.1's declared exceptions), the type-and-queue
+   combination §19.1 allows and no other, reserved bits, non-zero amounts
+   where visible, `ttl` non-zero.
 2. **Time.** `expires_at` not passed against local trusted time with the
    policy skew allowance; `issued_at` not implausibly future;
    `expires_at − issued_at` within the policy maximum, so a forged far
@@ -2793,14 +2959,23 @@ that can block something authenticated.
    signature verified; unknown signer, drop. An envelope whose terminal is
    not in cache goes to the unknown-origin path below — it has not been
    authenticated and nothing downstream may treat it as if it had.
-5. **Priority, checked, not declared.** Priority 0 stands only if the
-   cached certificate's `essentials_eligible` bit is set and the policy mode
-   in force carries essentials; otherwise the object is demoted to normal,
-   not dropped — a misconfigured shop should lose precedence, not its
-   customers' payments — and the demotion is counted. Honest bound: the
+5. **Queue, checked, not declared.** The type has already decided which
+   queues are possible at step 1 (§19.1: 0 only directive and notice, 2
+   only coordination and beacon, 1 and 3 only payments and their
+   acknowledgments); what remains to check is the payment's claim between
+   1 and 3. Queue 1 (essential payments, §27.2) stands only if the cached
+   certificate's
+   `essentials_eligible` bit is set and the policy mode in force carries
+   essentials; otherwise the object is demoted to normal (queue 3), not
+   dropped — a misconfigured shop should lose precedence, not its
+   customers' payments — and the demotion is counted. **Demotion is a
+   local queue decision; the wire `flags` never change, because they are
+   signed and in the associated data.** Each relay re-derives the queue
+   from the certificate it holds, so a demoted object is demoted again
+   downstream by the same rule, not by altered bytes. Honest bound: the
    certificate certifies the *shop's* eligibility, not this basket, so an
-   essentials-eligible terminal can mark a non-essential sale priority 0.
-   The bounds are the per-terminal priority-0 sub-quota, settlement-time
+   essentials-eligible terminal can mark a non-essential sale queue 1.
+   The bounds are the per-terminal queue-1 sub-quota, settlement-time
    audit against the acquirer, and loss of eligibility at renewal; no wire
    format can see inside the basket, and a category code per payment would
    leak exactly what §12 refuses to leak.
@@ -2813,9 +2988,35 @@ that can block something authenticated.
    of exact-object digests of objects *already verified by this node*,
    which skips re-verifying identical bytes under replay flood; identical
    bytes cannot poison anything, and no unverified object ever enters it.
-7. **Quotas.** Per-terminal (verified terminals only, with a priority-0
-   sub-quota), per-neighbor link, priority 0 preempting priority 1 in
-   queue and airtime. No per-payer quota: the relay cannot see the payer
+   **Retry is not a duplicate to be strangled.** A seen-set entry records
+   first-forward time, count and the neighbor last forwarded to (the retry
+   rule of §19.11 needs it); a duplicate arriving at least the policy
+   retry interval after the last forward, with no acknowledgment seen, is
+   forwarded again, at most K times (H: 3), rate-limited per envelope and
+   counted against the originating terminal's quota. Dedup bounds floods;
+   it must not strangle the retry §19.11 depends on — v0.5 specified both
+   "forward at most once" and a retry healed by resending the same bytes,
+   and the first relay that had seen the envelope would have killed the
+   cure. Directives and notices keep their own repetition rules (§27.4);
+   acknowledgments are already distinguished by `ack_seq`. **Replay of the
+   retry, declared rather than prevented:** anyone who observed a genuine
+   envelope can resend its identical bytes at the retry intervals, and no
+   relay can tell that from the terminal's own retry — sameness of bytes
+   is what a retry is. The replay spends up to the same K re-forwards per
+   node and the same share of the originating terminal's quota, and can
+   consume the retry budget the genuine terminal would have needed; it
+   moves no money and creates no new decision, because settlement is
+   idempotent and the acknowledgment goes to the terminal's key (§19.8).
+   The bounds are K, expiry and the per-neighbor link quota, and the
+   replay is attributable to the neighbor link that delivered it where
+   the link has an identity; on raw radio without one, the residual is
+   the one §19.6 already declares. That is the price of a retry
+   deduplication must not strangle, stated instead of hidden.
+7. **Quotas.** Per-terminal (verified terminals only, with a queue-1
+   sub-quota), per-neighbor link, queues served in §27.2's order (0
+   directives and notices, 1 essentials, 2 coordination and beacons,
+   3 normal), each
+   quota-capped so precedence cannot become a flood channel. No per-payer quota: the relay cannot see the payer
    (§3.5).
 8. **Forward.** Decrement `ttl`, drop at zero, record soft reverse-path
    state for the acknowledgment (§19.3), forward toward egress (envelope)
@@ -2825,8 +3026,8 @@ that can block something authenticated.
 not in cache — genuine out-of-district or freshly rotated terminals and
 attackers together, indistinguishable offline — share a single strict
 budget of queue slots and airtime (study value: at most 5% of a node's
-forwarding capacity, H, to be set by exercise, §18.4), always normal
-priority, with their own small seen-set that can never block a verified
+forwarding capacity, H, to be set by exercise, §18.4), always queue 3
+(normal), with their own small seen-set that can never block a verified
 object. The budget is never subdivided by `terminal_id`, source address or
 any other value the sender chooses: per-identity quota over forgeable
 identities is no quota, only bookkeeping. Format, time and identifier
@@ -2912,12 +3113,70 @@ three outcomes in plain words.
 | 6 | `payee_id` is this merchant; amount equals the invoice; amount within per-transaction cap for tier; guaranteed aggregate for snapshot age (§28.2) | Refuse |
 | 7 | Times: issued within skew, `terminal_accept_until` not passed, credential not expired | Refuse |
 | 8 | Counter greater than the last counter seen from this credential at this terminal; claim id not already accepted | Refuse, log signed evidence (possible clone) |
-| 9 | Balance-after consistent with cap and amount; per-payer-per-merchant and merchant category/turnover limits (§10, §21.4) | Refuse or accept a smaller basket, never split to evade a cap |
+| 9 | Balance-after consistent with cap and amount (applet); per-payer-per-merchant limits where the profile allows them (T2 only — T1 tokens are unlinkable, §20.5) and merchant category/turnover limits (§10, §21.4) | Refuse or accept a smaller basket, never split to evade a cap |
 | 10 | Append hash-chained audit record with snapshot age (§11), store claim, mark challenge used | If storage fails, refuse: an unrecorded acceptance is unpayable |
 | 11 | Display **conditional** acceptance with the amount and the words the scheme mandates | Never an unqualified "approved" (§11) |
 
-Storage, sized: 10,000 stored claims with audit records at ~300 B is
-~3 MB. A supermarket accepting a 500k city's share of essentials for a
+**Audit record, 126 B (type 15)** — the object good faith rests on
+(§11.1), specified rather than invoked: `version_type` 1, `flags` 1
+(§19.1; Mode C bit as issued, queue bits zero), `terminal_id` 8,
+`record_seq` 4 (monotonic per terminal, never reused), `prev_hash` 16
+(leftmost 16 B of the hash of the previous record under the audit-record
+domain; the first record of a chain names the terminal certificate's
+hash, so a chain cannot be transplanted between terminals), `claim_hash`
+16 (leftmost 16 B of the hash of the whole claim as presented),
+`snapshot_id` 4, `snapshot_age_hours` 2 (age at acceptance, from the
+snapshot's `issued_at` against trusted terminal time), `policy_id` 2,
+`terminal_time` 4, `result` 1 (accepted in good faith; accepted beyond
+the guaranteed aggregate at the merchant's own risk, §27.2; refused after
+debit, the waiver case of §11.3; mode transition, §27.6, with the
+`claim_hash` slot carrying the encoded cause below and `amount_cents`
+zero), `amount_cents` 3, terminal `signature` 64.
+1+1+8+4+16+16+4+2+2+4+1+3+64 = **126 B**.
+
+**The transition cause, encoded in the `claim_hash` slot — 16 bytes, no
+byte added.** v0.6 promised the cause in §27.6 and zeroed the only field
+that could hold it. Layout: `cause_type` 1, `key_id` 2, `sequence` 4,
+`observed` 2, `detail` 1, reserved zero 6 (= 16). The Mode C bit in
+`flags` is the state after the transition (1 = entered, 0 = left);
+`snapshot_id`, `snapshot_age_hours`, `policy_id` and `terminal_time` are
+as at the transition; `amount_cents` is zero, and the audit record is not
+a payment object, so §19.1's zero-amount rule does not apply to it.
+Fields a cause type does not name are zero, and an unknown `cause_type`,
+a non-zero reserved byte or a non-zero unnamed field is a malformed
+record. Types: **1 directive** — the directive's `key_id` and `sequence`,
+`detail` its `action` (§27.4); **2 automatic local entry** — `observed`
+the hours since the last successful egress acknowledgment, saturating,
+`detail` bit 0 sustained queue pressure under the bundle's automatic
+Mode C threshold and bit 1 snapshot age past its threshold, at least one
+set (§27.6); **3 pre-delegated trigger** — `observed` the value measured
+against the bundle's activation threshold, in that threshold's units
+(§28.1); **4 stable-connectivity exit** — `observed` the minutes
+connectivity and acknowledgments had been stable, saturating, the
+record's snapshot age showing the full-caps condition; **5 directive
+expiry with no local trigger still holding** — the expired directive's
+`key_id` and `sequence`, `detail` its `action`. Honest bound, the same as acceptance:
+a directive sequence and a snapshot age can be re-evaluated at clearing
+from signed facts, while queue pressure and local observed values are
+the terminal's signed, ordered and falsifiable claim, not independent
+proof — good faith is judged by that record and the policy in force
+(§27.6), never by a cause nobody wrote down.
+
+What it proves and what it does
+not: clearing re-evaluates the checklist from signed facts — the claim
+itself (caps, challenge, payee), the named snapshot's actual contents
+(was the credential absent from *that* snapshot?), the policy in force,
+and the chain, whose sequence gaps make omitted records visible and whose
+amounts reconstruct the guaranteed aggregate the terminal spent. It does
+not prove the terminal's clock was honest (§19.9) or that goods changed
+hands (§11.6); it makes the merchant's account of the checklist signed,
+ordered and falsifiable, which is what §11.1 asks of it. A claim presented
+without its audit record, or with a broken chain, is not in good faith —
+it may still compete for the purse (§11.1 item 1), never for the fund.
+
+Storage, sized: claim plus audit record is 139 + 126 = 265 B in the applet
+profile and 241 + 126 = 367 B in the limited-use profile, so 10,000 stored
+claims with audit records is ~2.7–3.7 MB depending on profile mix. A supermarket accepting a 500k city's share of essentials for a
 week is a terminal-storage non-problem and a presentment-queue problem;
 §11's deadlines, not memory, are the constraint. Revocation snapshots are specified in §28.2 (central 6.60 MB, daily delta ~73 KB, H); their size is a published readiness metric (§15.6). The local acceptance/refusal receipt is 97 B, never relayed (§11.3); a card applet must hold a 16-claim pending log (~3.7 KB, H) or the number moves in procurement, not the mechanism.
 
@@ -2969,7 +3228,14 @@ the manifest for missing indexes only: `version_type` 1 (type 12),
 relayed, rate-limited per neighbor, at most a policy number of rounds,
 and honored only for a manifest the sender actually sent on that link
 within its reassembly window. Never whole-envelope retry: the derating
-arithmetic below is the reason.
+arithmetic below is the reason. **A lost manifest has a sender, not a
+hope:** if no request or completion is heard within the policy timeout,
+the sender retransmits the manifest once per round, at most the policy
+number of rounds; fragments without a manifest are dropped, never
+buffered on hope. The manifest's own loss is already inside the ×1.111
+selective-repeat derating below (every frame, manifest included, is
+retransmitted until it lands at 10% loss, H); what v0.5 lacked was not
+airtime but a rule for who speaks next.
 
 Counts on the §5 frame sizes (fragment header 10 B; manifest included;
 direct = fits one frame, no manifest):
@@ -3041,7 +3307,18 @@ and this document claims none of that capacity: a gateway that must hear
 adjacent-channel behavior in a dense city is unmeasured, and multiplying
 the table by eight on paper is how concepts lie. It is the fallback if
 hybrid certification fails at the power a deployment needs, priced as
-gateway hardware, not as free capacity. **(iii) Low field strength** —
+gateway hardware, not as free capacity. **The 2025 amendment belongs in this paragraph, not in a footnote: **Ato
+nº 14158, of 1 Oct 2025, revoked item 10.3.4.4** — the waiver of the
+500 kHz minimum bandwidth in the alternative digital-modulation
+evaluation — **and tightened item 10.6 to 30 dB in the alternative
+method** (consolidated text updated 14 Oct 2025, §24). Item 10.4.2, the
+hybrid item, still refers to 10.3.2/10.3.3/10.3.4 without citing 10.3.1,
+so shape (i) survives as a reading of the current text; it is now a
+deliberately more fragile reading than v0.5 admitted, because the
+regulator has already moved once in the tightening direction, and a
+deployment that cannot afford shape (ii) as a fallback has not priced
+its own radio. Certification, not this document, decides. **(iii) Low
+field strength** —
 50 mV/m at 3 m in these bands is ~0.75 mW EIRP, roughly 21 dB below a
 +20 dBm bridge: no hopping rules, and no bridge range either. Named so
 nobody discovers it in a procurement. Equipment certification decides
@@ -3060,8 +3337,17 @@ carries all three S values and planning uses 5%. Collision loss is already
 inside S and must not be derated twice — v0.4 did; what is derated
 separately is non-collision fragment loss (fading, H: 10%, selective
 repeat costing ×1.111 airtime plus 14-byte requests), a 5% control reserve
-(measured below at 0.4–2.1% of the useful budget, so 5% is conservative,
-H), and **gateway deafness**: one transmitter blanks all eight receivers
+(coordination, directives and beacons measured below at 0.4–2.1% of the
+useful budget, **and the 14-byte selective-repeat requests, which are
+inside this reserve, not outside the table**: at 10% fragment loss (H) a
+round trip needs an expected ~0.21 requests at SF7, ~0.52 at SF8 and
+~0.84 at SF9 — a request only where a manifest arrived and a fragment did
+not — costing ~10 / ~42 / ~138 ms against derated round trips of ~0.98 /
+~2.10 / ~4.56 s, i.e. **~1.0% / ~2.0% / ~3.0% of payment airtime**. Control
+plus requests is therefore ~1.4% of the useful budget at SF7, ~2.5% at SF8
+and ~5.0% at SF9: the 5% reserve is conservative at SF7 and SF8 and has
+**no margin at SF9**, which is one more reason §5 refuses to call an SF9
+area covered. H), and **gateway deafness**: one transmitter blanks all eight receivers
 while it sends acknowledgments. At planning capacity the gateway
 transmits 9.2% of the time at SF7, 11.7% at SF8, 11.3% at SF9, and the net
 figures in §5 are the fixed point of that loss, not a footnote to it. The
@@ -3114,8 +3400,8 @@ city gateway ~23 MB + 6.6 MB ≈ 29.6 MB); distribution and freshness are.
 
 **Seen-sets at Mode C validity.** Entries are not 16 bytes in any real
 table; at ~32 bytes with overhead (H), envelopes and acknowledgments
-together: a gateway at SF7 planning capacity over 24 hours holds ~30,800
-envelopes, ~2.0 MB of seen-set; an SF9 area ~0.5 MB; a city egress seeing
+together: a gateway at SF7 planning capacity over 24 hours holds 30,432 envelopes
+(1,268 × 24), ~2.0 MB of seen-set with acknowledgments; an SF9 area ~0.5 MB; a city egress seeing
 12,833/hour holds ~51,000 envelopes over 4 hours (~3.3 MB seen, ~2.1 MB
 reverse state) and ~308,000 over Mode C's 24 hours (~19.7 MB and ~12.3
 MB). Trivial for fixed nodes, a real budget for cheap terminals, and one
@@ -3131,7 +3417,7 @@ merchant decision was already made under §3.7.
 
 There is no rotating stable terminal id, and v0.5 removes the phrase
 wherever v0.4 used it. Relay verification works by looking the terminal up
-in a district certificate cache; a short-lived relay identifier that rotates is either in the
+in a district certificate cache; a rotating pseudonym is either in the
 cache, in which case the cache maps it to the shop, or not in the cache, in
 which case the signature cannot be checked and the envelope is
 unknown-origin. Real unlinkability would need group or blind credentials
@@ -3139,7 +3425,7 @@ with revocation that survives offline — a research project, not a field
 rename — and this concept does not claim it. `terminal_id` is stable, the
 certificate (shop name included) is held by every relay in the district,
 and the honest privacy claim is therefore: **amount, payer and payee id are
-hidden from relays; which shop, when, how often, at what priority, for
+hidden from relays; which shop, when, how often, in which queue, for
 which destination institution, and whether an answer came back, are not.**
 A relay with the cache knows the shop's name and its essentials class, and
 traffic volume per shop per hour is commercial information this design
@@ -3152,9 +3438,9 @@ discovered later. Shorter credential rotation trades this against
 provisioning load; the policy bundle sets it, and §15.6 should publish it.
 
 Mode B claims are readable by the accepting merchant by design and linkable
-within a load epoch (§12); the limited-use-key profile is better here,
+for the life of the credential (§19.10 — a load epoch unlinks nothing); the limited-use-key profile is better here,
 because each token is a fresh key, and worse everywhere else (§20.3).
-Priority 0 itself leaks that a payment was essential; no category code
+Queue 1 itself leaks that a payment was essential; no category code
 travels per payment (§12), though the terminal's certified class is in the
 cache, and in Mode C everything carried is essential, which is the only
 real fix. Acknowledgment timing leaks settlement latency per institution
@@ -3178,16 +3464,16 @@ not authenticated.
 
 | # | Check | On failure |
 |---|---|---|
-| 1 | Length, version, reserved bits; destination institution is this one | Drop, count |
-| 2 | `envelope_id` already decided | Return the original outcome, unchanged (§3.7 idempotency). This check comes before every other substantive check, so a duplicate can never be re-decided under new facts |
+| 1 | Length, version, reserved bits, the type-and-queue combination of §19.1; destination institution is this one; **recompute `envelope_id`** from the associated-data fields, `enc` and ciphertext (§19.2) and require equality with the header's | Drop, count. Forged bytes bearing a genuine id die here, before the id is believed for anything |
+| 2 | **Authenticated duplicate only:** the recomputed `envelope_id` is already decided **and** the seal opens — decrypt as at step 4, the AEAD verifying ciphertext and associated data together | Return the original outcome, unchanged, with a new `ack_seq` (§3.7 idempotency), under the `ack_key` decrypted from the resent envelope itself, never one the presenter asserts and never one the institution had to store. The recomputed id binds the associated-data fields, `enc` and ciphertext, so a duplicate answered here is the same sealed bytes — `ttl`, mutable and excluded from the id, is the only field that may legitimately differ. This check comes before expiry and every check on new facts, so a genuine duplicate can never be re-decided, but after byte authentication, so an unauthenticated one is never answered at all: v0.6 returned the outcome on the header's word, which moved no money and still claimed an idempotency it had not authenticated (§25) |
 | 3 | Outer validity: `issued_at` not in the future beyond the policy skew allowance, `expires_at` not passed by the institution's trusted time, and `expires_at − issued_at` within the policy maximum transport validity | Reject as expired or malformed. No counter consumed: an expired envelope can never become valid later |
-| 4 | Decrypt the inner instruction; the outer header is the associated data, so a ciphertext moved to another envelope fails here | Drop, count. Unauthenticated bytes move no state |
+| 4 | Decrypt the inner instruction; the immutable outer fields of §19.2 step 6 are the associated data — never the whole header, which holds `ttl` and the signature — so a ciphertext moved to another envelope fails here | Drop, count. Unauthenticated bytes move no state |
 | 5 | Credential exists, belongs to this institution, is not revoked, suspended or retired, and the signing profile matches the credential | Reject with reason |
 | 6 | Payer signature over the inner instruction, with domain separation | Reject. No counter consumed, no window movement — a forged instruction with a huge counter must not be able to push the window past the genuine ones |
 | 7 | **Payer-signed expiry:** `payer_expires_at` not passed, and not further in the future than the policy maximum transport validity plus skew | Reject as expired. This is the check v0.4 could not make, because the field did not exist (below) |
 | 8 | Amount positive and within scheme and account limits; `payee_id` exists and may receive; currency and policy in force | Reject with reason; the counter is consumed (step 10), because the instruction was authentic and decided |
-| 9 | Counter inside the acceptance window and not already used (below) | Reject as replay or too old, with the two reasons distinguished in the acknowledgment and in metrics |
-| 10 | Decide once, atomically with recording the outcome by `envelope_id` and consuming the counter: settle, queue with a hold if the core is down (§11.5), or reject for funds or limits | There is no state in which money moved and the outcome was not recorded, or the reverse |
+| 9 | Counter inside the acceptance window and not already used — or used by **this same core**, in which case the stored outcome is returned (below) | Reject as conflict or too old, with the reasons distinguished in the acknowledgment and in metrics |
+| 10 | Decide once, atomically with recording the outcome by `envelope_id` **and by `(credential_id, counter, core_hash)`** and consuming the counter: settle, queue with a hold if the core is down (§11.5), or reject for funds or limits | There is no state in which money moved and the outcome was not recorded, or the reverse |
 | 11 | Emit the signed acknowledgment (§19.3) toward the terminal | Absence of the acknowledgment at the till still means state unknown (§3.7) |
 
 Two things are deliberately **not** conditions of settlement. The
@@ -3213,8 +3499,26 @@ counters ending at `H` (32 bytes). An authenticated counter `S` is:
 - **inside the window and unused** — accepted for decision, bit set.
   This is the normal reordered case, not an anomaly;
 - **inside the window and used, under a different `envelope_id`** —
-  a replay or a cloned signing key. Rejected, logged as signed
-  evidence, and counted toward credential suspension policy;
+  decided by the core, not by the bytes that carried it. The outcome is
+  stored by `(credential_id, counter, core_hash)`: the **same core**
+  re-sealed — a terminal that lost its stored bytes, or anyone who saw
+  the instruction in clear at the till and sealed it again — returns the
+  **original outcome**, exactly as §19.2 promises, never a bare replay
+  rejection. A **different core** under the same counter is a conflict:
+  a cloned or malfunctioning signing key, rejected, logged as signed
+  evidence, and counted toward credential suspension policy. One
+  denial is declared rather than designed away: who saw the 283-byte
+  clear bundle at the till (the merchant's own staff, a captured optical
+  code) can re-seal the same instruction under its own `ack_key` and race
+  the genuine envelope. Payee, amount and counter are payer-signed, so
+  no money moves anywhere else; what the attacker can steal is the
+  **acknowledgment** — the answer goes to the re-sealer's key, and the
+  genuine terminal, retrying its stored bytes, receives the original
+  outcome under its own `ack_key` by the rule above, one retry later.
+  Bounded denial of promptness, attributable at reconciliation, not a
+  payment hole; a design that claimed otherwise would need the payer to
+  sign the terminal's `ack_key`, which §19.2 deliberately keeps
+  terminal-asserted;
 - **below the window** — too old to distinguish from a replay.
   Rejected as too old. The genuine envelope that arrives this late
   has almost certainly also expired at step 3 or 7; where it has not,
@@ -3222,12 +3526,17 @@ counters ending at `H` (32 bytes). An authenticated counter `S` is:
   without an acknowledgment (§11), and the acknowledgment says so
   in plain reason codes, never as fraud;
 - **above `H`** — accepted for decision and the window advances to
-  `S`, but only after steps 5–8 pass, and only within a forward-jump
-  limit of **4,096** (H). Beyond that, the instruction is held for
-  online resynchronisation of the credential rather than settled or
-  silently dropped: no honest device jumps four thousand payments,
-  and a compromised app must not be able to push the window into the
-  future and lock its owner out with one signature.
+  `S`, but only after steps 5–8 pass, and only within a forward jump of
+  **256** (the window's own width, H). A jump larger than the window is
+  held for online resynchronisation of the credential rather than
+  settled or silently dropped. v0.5 allowed 4,096, which contradicted
+  its own sentence: one signature from a compromised app, 4,096 counters
+  ahead, would have advanced a 256-wide window past every genuine
+  instruction the owner could still present and locked the owner out.
+  At 256 the worst one signature can do is consume its own counter and
+  push the window to where honest instructions — at most 64
+  unacknowledged, below — are still inside it or recoverable by
+  resynchronisation, and no honest device jumps 256 payments either.
 
 The window is sized against the device rule, not against hope: a
 payer device may hold at most **64 unacknowledged Mode A
@@ -3255,7 +3564,8 @@ checkout order. The consequence is named rather than hidden: a later
 payment can settle first and leave an earlier one rejected for funds,
 and of two authentic instructions bearing the same counter under
 different envelope ids, the first authenticated wins and the second
-is rejected as a replay. There is no fairness queue, because a queue
+is rejected as a counter conflict (the same core, by contrast, returns
+the original outcome, above). There is no fairness queue, because a queue
 that waits for a mesh to finish reordering is a queue that never
 settles. A merchant who releases goods on the acknowledgment is
 exposed to none of this; a merchant who releases without one holds
@@ -3299,10 +3609,13 @@ terminal could therefore warehouse a genuinely signed instruction and
 emit it days later under a fresh outer header, and the institution had
 no payer-signed fact to refuse it with; the invoice's expiry was
 inside a hash it could not open. The inner instruction therefore
-carries `payer_expires_at` (4 bytes), set by the payer device as the
-earliest of the invoice's expiry and its own clock plus the policy
-maximum transport validity, after checking the invoice's times
-against its own clock within the skew allowance. Mode A becomes
+carries `payer_expires_at` (4 bytes), set by the payer device as
+`invoice.issued_at` plus the bundle's transport validity, which the
+payer may shorten (§19.2 canonical semantics) — **never the invoice's
+checkout deadline**, the 30–120 s after which the shopkeeper stops
+waiting, which v0.5's sentence here conflated with transport validity —
+after checking the invoice's times against its own clock within the
+skew allowance. Mode A becomes
 **334 bytes** (§19.2: the field is `payer_expires_at` inside the payer-signed 81-byte core; the outer header copies it and the institution rejects any difference). The universal relay budget is 334 bytes with no declared headroom, and the fragmentation tables are derived from 334 (§19.6). The payer device's clock is not trusted
 time and is not claimed to be: the field bounds how long a signature
 can be warehoused, and a device with a badly wrong clock produces
@@ -3421,20 +3734,20 @@ v0.4 said Mode B claims were "linkable only within a load epoch". The
 format it specified says otherwise: the applet claim carries a stable
 16-byte `credential_id` and is verified against a stable certified key,
 and neither changes when the purse is loaded. A load epoch is an
-accounting number, not a short-lived relay identifier. The claim is corrected here rather
+accounting number, not a pseudonym. The claim is corrected here rather
 than the format, and the reason for that choice is stated, because the
 other choice was available.
 
-A short-lived relay identifier per load epoch that actually unlinks would need a fresh id
+A pseudonym per load epoch that actually unlinks would need a fresh id
 **and** a fresh certified key pair at every load — a new id over the
 same key links by the key — which means key generation in the applet
 and a certificate issuance at every auto-top-up (§15.4), a revocation
-snapshot that must list every live short-lived relay identifier of a revoked citizen
+snapshot that must list every live pseudonym of a revoked citizen
 instead of one credential, and a counter that either continues across
-short-lived relay identifiers, linking them by counter range, or restarts, reopening the
+pseudonyms, linking them by counter range, or restarts, reopening the
 replay question §19.9 closed. That machinery would buy unlinkability
 between loads of the same purse, from merchants, while the issuer
-necessarily knows every short-lived relay identifier it certified. This concept declines
+necessarily knows every pseudonym it certified. This concept declines
 it, and pays the honest price of declining: saying what is linkable.
 
 **T2 (applet).** Every claim under one credential is linkable by
@@ -3494,7 +3807,7 @@ payment, no coordinates (§27.3's targeting-list argument applies here
 with more force).
 
 **The egress beacon, 126 bytes.** Signed part, 46 bytes: `version_type` 1,
-`flags` 1 (signer class), `egress_id` 8, `egress_class` 1 (gateway,
+`flags` 1 (signer class; queue 2 by type, §19.1), `egress_id` 8, `egress_class` 1 (gateway,
 terminal with connectivity, certified phone relay), `sequence` 4
 (monotonic per egress), `issued_at` 4, `expires_at` 4, `anchor` 16,
 `policy_id` 2, `region_id` 4, `capacity_class` 1; then the 64-byte
@@ -3502,11 +3815,24 @@ signature; then, outside the signature, the 16-byte current chain value.
 46 + 64 + 16 = 126. Who may sign: a certified gateway, a terminal in the
 district cache that currently holds connectivity, or a phone holding a
 short-lived **relay certificate** (121–122 bytes: version, flags, scheme,
-8-byte relay short-lived relay identifier, public key, class, validity window, issuer key id,
+8-byte relay pseudonym, public key, class, validity window, issuer key id,
 signature — issued in peacetime per credential, rate-limited, rotating, so
 a phone can be egress without publishing its credential id). An
 uncertified node can carry, forward and physically transport envelopes;
-it cannot originate a gradient anyone must believe. That asymmetry is the
+it cannot originate a gradient anyone must believe. The **gateway
+certificate (type 23, 125–126 B)** is `version_type` 1, `flags` 1,
+`scheme_id` 2, `gateway_id` 8, public key 32/33, `egress_class` 1,
+`region_id` 4, `valid_from` 4, `valid_until` 4, `issuer_key_id` 4,
+signature 64 — short-lived, renewed online (§23.3), revocable in the
+snapshot's gateway section and by emergency notice (§27.5, §28.2). How a
+verifier holds it is specified, because a beacon nobody can check is a
+rumor: gateway and relay certificates are **cached in peacetime** with the
+district terminal cache (gateways are few; the cache line of §19.2 does not
+notice them), and a signer outside the cache must **present its certificate
+on contact, before any gradient from it is accepted** — verified to a
+bundle key, in region, unrevoked in the snapshot held, then cached for its
+validity. No certificate, no gradient: the node may still carry envelopes
+as an uncertified relay, which is the correct price for arriving unknown. That asymmetry is the
 Sybil answer at the routing layer: identities are cheap, certified egress
 is not, and the gradient only ever points at the latter.
 
@@ -3562,7 +3888,9 @@ cannot climb, cannot revisit a node, and dies at `ttl` (study value 32
 hops, H; a LoRa bridge counts as one hop) or expiry, whichever first. The
 6-byte link header — type, remaining copy budget, hops taken, queue class,
 2-byte neighbor hint — is per-hop, unsigned, and trusted for nothing
-except scheduling hints; everything that moves money is inside the signed
+except scheduling hints; its queue class in particular decides nothing,
+because the receiver derives the queue from the signed object's type and
+`flags` (§19.1) and ignores any disagreement. Everything that moves money is inside the signed
 object, and a neighbor that lies in its link header can waste its own
 quota, not redirect a payment. `capacity_class` in the beacon carries the
 egress's current admission state, and it is how quotas adapt: a LoRa
@@ -3579,8 +3907,8 @@ envelope's validity plus the acknowledgment's, capped by policy, oldest
 evicted first under pressure. An acknowledgment follows reverse state
 where it exists. Where it does not — restart, eviction, carriage, a
 different route — this design does **not** flood the acknowledgment, and
-v0.5 withdraws §19.3's "soft reverse state (§19.11) toward `terminal_id`" as the
-normal fallback. The terminal, which is the party that cares, simply
+v0.5 withdrew directed acknowledgment routing toward `terminal_id` by
+district cache as the normal fallback, and it stays withdrawn. The terminal, which is the party that cares, simply
 **resends the stored envelope bytes** after a policy timeout with jitter
 (H): settlement is idempotent by `(credential_id, counter)` (§19.2), the
 institution returns the original outcome with a new `ack_seq`, and the
@@ -3599,15 +3927,28 @@ holds the envelope and may hand copies to neighbors it meets under
 spray-and-wait: the link header carries a remaining copy budget (study
 values 4 copies normal, 8 essential, H), a handover splits the budget,
 budget 1 means carry-only, and any node that later hears a gradient
-forwards by strict descent and stops spraying. Carriage (§16.2) is this
-rule with legs. What is refused is unsoft reverse state (§19.11), and the arithmetic
+forwards by strict descent and stops spraying. **The copy budget is
+unsigned and binds honest nodes only:** it rides in the per-hop link
+header, so a malicious relay can inflate it, or hand a full budget to
+every neighbor it meets, and no signature stops it — the budget could not
+be signed without the originator signing every handover it will never see.
+The bounds are therefore the ones that do not depend on the attacker's
+honesty: the seen-set (once per node, plus §19.4's bounded retries),
+per-neighbor quotas, and the policy maximum a receiver will accept — a
+budget above the policy maximum for the object's queue is clamped to it,
+never believed. What remains possible is a partition flood by a certified
+neighbor: attributable, quota-cut, and finite, not a prevented one. The
+transmission counts below are honest-node counts and are labeled as such
+where they are used. Carriage (§16.2) is this rule with legs. What is refused is unbounded flooding, and the arithmetic
 is the refusal: at 10 hops, directed forwarding is ~10–12 transmissions
-per envelope including retries, a 4-copy spray at most ~40, and flooding a
+per envelope including retries, a 4-copy spray at most ~40 **among honest
+nodes** (above), and flooding a
 500-node neighborhood 500 — 2.5 seconds of BLE airtime and 500 wakeups
 for one payment, growing with node count, which is precisely the failure
 §9 named and then left unspecified. Residual amplification, priced: a
 valid terminal spending its whole local quota (H: 600 envelopes/hour on
-the local mesh) through a 4-copy spray generates at most ~24,000
+the local mesh) through a 4-copy spray generates, among honest relays,
+~24,000
 transmissions/hour ≈ 6.7/second across an area — visible, quota-bounded,
 attributable to a certified terminal, and small against local capacity
 (§9); unknown-origin traffic is already capped in aggregate at 5% of a
@@ -3615,8 +3956,27 @@ node's forwarding (H, §19.4) and gets copy budget 1, never spray. Over
 LoRa there is no spray at all: one copy, one bridge, selective repeat
 (§19.6), because airtime there is the scarce thing itself. A sinkhole node
 that attracts envelopes by not incrementing a beacon can drop what it
-attracts; the bounds are the second gradient every node keeps, retry by
-another path after timeout, neighbor scoring by observed
+attracts; the bounds are the second gradient every node keeps and retry by
+another path after timeout — stated precisely, because §21.5 must not
+promise more: with a live gradient an envelope travels **one** strict-
+descent path at a time, not many at once; multi-path here is sequential,
+the terminal's retry (§19.4) preferring the other gradient or another
+neighbor after a timeout with no acknowledgment, plus spray only where no
+gradient exists. **The retry does not deterministically return to the
+same sinkhole:** a relay re-forwarding a retry excludes the neighbor its
+seen-set entry records for the previous forward (§19.4) whenever another
+neighbor offers strict descent, and only then applies the distance, link
+and hash tie-break above — so the deterministic tie-break by
+`envelope_id`, which would otherwise choose the same neighbor every
+time, cannot by itself send the retry back into the node that dropped
+the original. The residual is declared: where no alternative
+strict-descent neighbor exists (a single bridge, a funnel), where the
+alternatives collude, or under the wormhole above, a retry may converge
+on the same sinkhole again, bounded by K, expiry and the neighbor
+scoring below, and degrading that area to Mode B, card and cash rather
+than to a promise. Simultaneous copies down every gradient would multiply
+the narrowest airtime by the gradient count to defend against a drop the
+retry already heals, and this design declines it. The other bounds are neighbor scoring by observed
 acknowledgments returned (H, local only, never gossiped as reputation),
 and the fact that dropping payments is the most detectable behavior a
 certified node can exhibit at reconciliation. Liveness is still not
@@ -3702,9 +4062,9 @@ updatability by model. Those numbers live with operators, issuers,
 acquirers and device makers.
 
 Therefore this document does **not** claim a Mode B coverage percentage,
-and the slice "secure element per platform and real coverage" stays
-open in §26: the map is done, the real coverage is a measurement only
-the industry can run. The measurement is specified so it cannot be
+the map is done, and real coverage is a post-concept limit in §26 — a
+measurement only the industry can run, never a gate on this concept and
+never a percentage this document invents. The measurement is specified so it cannot be
 fudged: a provisioning census in the institutions' own apps (attested
 tier, platform, NFC, OS version, by region and income band, aggregate
 only), an issuer census of chip offline parameters, and an acquirer
@@ -3872,7 +4232,8 @@ the amount is also spoken (§21.2). **(b) Real terminal, fake business:**
 a merchant enrolled to harvest offline claims for goods that do not
 exist. Offline, no one can distinguish a sale from a story; the defenses
 are enrollment quality, category/turnover limits (§10) set from peacetime
-turnover rather than declarations, per-payer-per-merchant limits,
+turnover rather than declarations, per-payer-per-merchant limits where
+the profile allows them (T2 only, §20.5),
 aggregate fund limits per event/region/cluster, delayed release only for the defined risk patterns of §11.2's single rule (flagged excess above baseline, newly seen or reactivated merchants, clearing clusters) — never clawback of provisional payment from a good-faith merchant, and personal liability of the enrolled merchant and
 its acquirer (§23.3). Sizing the temptation: a fake essential merchant
 capped at, say, R$ 20,000 of offline acceptance per episode (H) needs 400
@@ -3914,10 +4275,13 @@ A node that advertises connectivity it does not have — to harvest
 envelopes, to black-hole a district, or to learn metadata. Defenses:
 egress is a *role with a certificate*, not a claim (§23); envelopes are
 encrypted to the institution, so harvesting yields metadata and delay,
-not money; nodes keep copies until acknowledgment or expiry and send by
-more than one path where quota allows, because idempotency makes
-duplicate delivery safe (§3.7) — the cheapest anti-black-hole measure in
-the design; egress reputation is measured in peacetime exercises and in
+not money; the terminal keeps the stored bytes until acknowledgment or expiry and
+retries by another gradient or neighbor after a timeout (§19.11 —
+sequential multi-path, one strict-descent path at a time where a gradient
+exists, bounded spray only where none does; v0.5's "more than one path
+where quota allows" promised a simultaneity §19.11 does not specify),
+because idempotency makes duplicate delivery safe (§3.7) — the cheapest
+anti-black-hole measure in the design; egress reputation is measured in peacetime exercises and in
 acknowledgment rates, and a gateway whose acknowledgments stop is
 routed around automatically; acknowledgments are institution-signed, so
 a fake egress cannot forge success, only silence; and silence already has
@@ -4026,8 +4390,10 @@ offline losses and administration (H).
 | S-Credit, high | R$ 2,000 M | R$ 300 M | R$ 500 M | 0 | R$ 500 M | R$ 2.35 |
 | S-Prepaid, central | R$ 670 M | R$ 175 M | R$ 242 M | R$ 600 M | R$ 842 M | R$ 3.95 |
 | **S-Deferred, central** | R$ 435 M | R$ 130 M | R$ 173.5 M | 0 | R$ 173.5 M | **R$ 0.81** |
-| Pix Mesh full, central (§15) | R$ 847 M | R$ 211 M | R$ 296 M | R$ 600 M | R$ 896 M | R$ 4.21 |
-| Mode A incremental over the card baseline | R$ 347 M | R$ 86 M | R$ 121 M | 0 | R$ 121 M | R$ 0.57 |
+| Pix Mesh, central — national components + named-district backbone (§15.2) | R$ 847 M | R$ 211 M | R$ 296 M | R$ 600 M | R$ 896 M | R$ 4.21 |
+| Pix Mesh, 10,000 km² purchased backbone, robust (H, floor, §15.2) | R$ 1,497 M | R$ 341 M | R$ 491 M | R$ 600 M | R$ 1,091 M | R$ 5.12 |
+| Mode A incremental over the card baseline, named districts | R$ 347 M | R$ 86 M | R$ 121 M | 0 | R$ 121 M | R$ 0.57 |
+| Mode A incremental, 10,000 km² purchased backbone, robust (H, floor) | R$ 997 M | R$ 216 M | R$ 316 M | 0 | R$ 316 M | R$ 1.48 |
 
 S-Prepaid central is §15.2 without gateways and mesh transport
 (center R$ 70 M, participants R$ 280 M, terminals R$ 60 M, inclusion
@@ -4036,6 +4402,15 @@ incremental is transport only (center R$ 40 M, participants R$ 150 M,
 terminal relay firmware R$ 40 M, gateways R$ 47 M, fixed backbone R$ 50 M, communication
 R$ 20 M = R$ 347 M; recurring R$ 86 M/yr; all-in 347/10 + 86 = R$ 120.7 M/yr, hypothesis central) — no purse, no float, no guarantee fund
 for offline value, because the card baseline already carries that risk.
+**Both mesh rows carry §15.2's denominator:** the central and incremental
+central figures buy backbone for named districts (~714–1,250 km² bought,
+the rest firmware-enabled and unclaimed), never national coverage; the
+10,000 km² rows substitute 280,000 bought points (R$ 700 M one-off,
+R$ 140 M/yr maintenance, H) for the 20,000-point line — incremental
+997/10 + 216 = ~R$ 316 M/yr — and are floors, because gateways, siting
+and power for that scale are not re-priced here (§15.2). The card rows need
+no such denominator, which is itself part of the comparison: a card works
+wherever a terminal is, and a bought mesh works where it was bought.
 
 The high S-Credit scenario is not decoration: if most Brazilian chip
 cards are configured online-only and parameters cannot be changed by
@@ -4109,7 +4484,7 @@ wins one topology outright and one customer segment conditionally.
 
 ### 22.5 Does the incremental mesh pay? Break-even, honestly
 
-Mode A incremental over the card baseline is ~R$ 121 M/yr central (hypothesis, v0.5 repricing). What it can
+Mode A incremental over the card baseline is ~R$ 121 M/yr central (hypothesis, **named-district backbone, §15.2**). What it can
 rescue is not all essential trade — the card already carries most of it —
 but the slice the card cannot: transactions above floor or accumulated
 limits, phone-only customers, exhausted chips, merchants who need
@@ -4121,7 +4496,14 @@ so the rescued slice is roughly R$ 0.2–1.2 M per city-day. Equaling
 R$ 121 M/yr then needs on the order of **100–630 such city-days a year** (121/1.155 to 121/0.1925) —
 and gross trade is not social benefit: much of it is delayed rather than
 destroyed, and the benefit is the avoided loss, the medicine obtained,
-the queue that did not become a crowd. **On expected retail value in a
+the queue that did not become a crowd. And the city-days must happen **in the districts that were bought** (or
+counted enabled, §15.2): an outage in an unbought district rescues nothing
+this budget paid for, which makes the central break-even harder than the
+bare division suggests. The 10,000 km² purchased scenario (~R$ 316 M/yr,
+H) needs on the same arithmetic roughly **270–1,640 such city-days a year**
+(316/1.155 to 316/0.1925), spread over a hundred city-areas instead of
+seven to twelve — more plausible geography, 2.6 times the premium, and
+the same conclusion. **On expected retail value in a
 normal year, the incremental mesh probably does not pay.** It pays, if it
 pays, as insurance priced by a country that expects systematic attack on
 payment communications, frequent partial outages, or a phone-only
@@ -4151,7 +4533,9 @@ build S-Credit, keep cash alive, and stop.
 
 What remains distinctive is narrower and, for that reason, defensible:
 no production system in §13 transports the payment order through relays that cannot read it to live settlement as the planned degraded mode of a national
-instant rail. Narrower is not nothing. In hybrid war, partial
+instant rail — and in this concept it does so in named districts, at a
+priced square kilometer, not as an unpriced national blanket (§15.2).
+Narrower is not nothing. In hybrid war, partial
 connectivity is not a corner case — it is what systematic attack
 produces, district by district, day after day — but that sentence is a
 threat assessment a country must make for itself, not a number this
@@ -4225,8 +4609,10 @@ rollover rehearsed before it is needed; a bundle that cannot be verified
 offline by a cheap terminal is a press release. Gateway operation in
 peacetime is paid as §15.3.4 decided — the state, through civil defense
 and municipal budgets, with participant obligation where the scheme
-imposes it — at the §15.2 scale of thousands of gateways, not a national
-network build. The honest peacetime problem is not money, it is attention:
+imposes it — at the §15.2 scale of the named-district program (thousands of
+gateways, 20,000 bought backbone points), not a national network build;
+a 10,000 km² purchased program is a different peacetime bill and must
+re-price gateways and siting with it (§15.2). The honest peacetime problem is not money, it is attention:
 batteries, antennas, certificates and siting permissions decay quietly,
 so readiness (§15.6) publishes gateway availability by district and an
 exercise that finds a dead gateway is a success, not an embarrassment to
@@ -4245,14 +4631,18 @@ listed at the end so the correction is auditable too. Accessed
 - Pix 2025: 79.8 billion transactions, R$ 35.36 trillion, 43%
   person-to-business, medians R$ 50 person-to-person and R$ 25
   person-to-business, 926 participants, 76% of person-to-business up to
-  R$ 60 — BCB Pix management report and payment statistics as reported:
-  https://www.fintechbits.net/pix-instant-payments-six-years ;
-  https://tranzify.tech/en/payment-methods/pix/br/ ;
-  https://thedecisionpattern.com/market/digital-payments-brazil
+  R$ 60 — BCB Pix management report (primary, the PDF the README anchors;
+  v0.5 cited secondary blogs here for numbers the primary source carries,
+  corrected):
+  https://www.bcb.gov.br/content/estabilidadefinanceira/pix/relatorio_de_gestao_pix/relatorio_gestao_pix_2026.pdf
 - Daily record 330.5 million transactions, 4 Dec 2026, BCB figures:
   https://borainvestir.b3.com.br/noticias/pix-bate-recorde-e-supera-330-milhoes-de-transacoes-em-um-dia/
-- Retail payments H2 2025: Pix 54.7% of transactions; active cards
-  253.8 M credit, 159.7 M debit, 63.6 M prepaid; BCB statistics:
+- Retail payments H2 2025: Pix 54.7% of the retail payment transactions
+  tracked by the BCB (cash is not in that denominator); active cards
+  253.8 M credit, 159.7 M debit, 63.6 M prepaid — BCB retail payment
+  statistics H2 2025, cited here from secondary reproduction because no
+  primary PDF URL for this cut is in this repository (declared, not
+  upgraded): https://www.celcoin.com.br/news/pix-segue-como-principal-instrumento-de-pagamento/ ;
   https://finsidersbrasil.com.br/pagamentos/pix-domina-pagamentos-no-2o-semestre-de-2025-ted-e-cartoes-tambem-avancam/
 - 55.6 million POS terminals Q2 2026, BCB open data as compiled Nov 2026:
   https://filemanager-cdn.mziq.com/published/fd2370f5-c12d-4b94-ad5c-9fde3c8c1944/0d01a125-71ab-409f-a1f7-e43a1579d4ac
@@ -4269,7 +4659,9 @@ listed at the end so the correction is auditable too. Accessed
 - Inclusion law and terminal accessibility standard (Law 13,146/2015;
   ABNT NBR 15250:2005):
   https://www2.cnmp.mp.br/portal/images/Comissoes/DireitosFundamentais/Acessibilidade/NBR_15250-2005_Caixa_Auto_Atendimento.pdf
-- Spectrum: Anatel Ato 14448/2017 (915–928 MHz hopping, 0.4 s average
+- Spectrum: Anatel Ato 14448/2017 **as amended — Ato nº 14158, of 1 Oct
+  2025, revoked item 10.3.4.4 and tightened item 10.6 (30 dB, alternative
+  method); consolidated text updated 14 Oct 2025** (915–928 MHz hopping, 0.4 s average
   occupancy, 35 channels below 250 kHz) and Resolution 680/2017
   (restricted radiation, certification, no interference protection):
   https://informacoes.anatel.gov.br/legislacao/atos-de-certificacao-de-produtos/2017/1139-ato-14448 ;
@@ -4326,11 +4718,33 @@ listed at the end so the correction is auditable too. Accessed
 - Iberian blackout 28 Apr 2025, in-person card spending −41–42%, ECB
   Economic Bulletin 6/2025:
   https://www.ecb.europa.eu/press/economic-bulletin/articles/2025/html/ecb.ebart202506_02~1a773e2ca3.en.html
-- Taiwan: financial-war dual-offline debate; central bank April 2026,
-  no urgent retail CBDC: https://service.tabf.org.tw/TTB/Article/ArticleEn?aID=590 ;
-  https://www.legal500.com/guides/chapter/taiwan-blockchain-crypto-assets/?export-pdf
+- Taiwan — debate versus program, kept separate: the dual-offline
+  financial-war argument is a banking-institute article (debate):
+  https://service.tabf.org.tw/TTB/Article/ArticleEn?aID=590 ; the central
+  bank's April 2026 report (15 Apr) saw no urgent need for a retail CBDC,
+  kept research and pilots, and found offline payment tested but not yet
+  mature (program): https://www.legal500.com/guides/chapter/taiwan-blockchain-crypto-assets
+- Baltic / northern Europe: Nordic countries and Estonia planned an
+  offline payment system after cable damage (reported May 2025):
+  https://www.computerweekly.com/news/366623740/Nordic-countries-plan-offline-payment-system-for-disaster-backup ;
+  Eesti Pank requiring alternatives if cables are damaged, and the June
+  2026 exercise in context (Nov 2026):
+  https://centralbanking.app.incisivemedia.com/2026/11/20/estonia-readies-banks-for-infrastructure-attacks-deputy-says/content.html
 
-**v0.5 sources (accessed 2026-12-17).** RFC 9180 (HPKE) https://www.rfc-editor.org/rfc/rfc9180.txt ; RFC 8439 https://datatracker.ietf.org/doc/rfc8439/history/ ; RFC 4303 anti-replay window https://datatracker.ietf.org/doc/rfc4303/ ; RFC 9591 threshold signatures and RFC 8446 TLS 1.3 (IETF); open-platform keystore (secure hardware usually lacks an independent secure real-time clock; user-authentication enforcement queryable) https://developer.android.com/privacy-and-security/keystore?auto_signin=false ; chip-card transaction date/counter, secondary because the specification is not freely published: https://idnteq.net/tools/emv-tags/9A/ and https://idnteq.net/tools/emv-tags/9F36/ ; Anatel Ato 14448/2017 item 10, primary 2017 text (later amendments not checked in v0.5 — declared) https://sei.anatel.gov.br/sei/publicacoes/controlador_publicacoes.php?acao=publicacao_visualizar&id_documento=2549681&id_orgao_publicacao=0 ; airtime formula reproductions https://iotindex.io/en/lorawan-airtime-calculator/ and https://countfolk.com/lorawan-airtime-duty-cycle-calculator/ ; regional parameters RP002-1.0.5 https://read.uberflip.com/i/1540208-rp002-1-0-5-lorawan-regional-parameters/25 ; BLE packet/throughput https://docs.silabs.com/bluetooth/2.13/bluetooth-general-system-and-performance/ ; background scan duty, practitioner report labeled as such https://dev.to/nedmah/your-android-ble-scan-quietly-dies-after-5-minutes-and-you-dont-even-know-it-1l60 ; 802.11n rates https://wireless.docs.kernel.org/en/latest/en/developers/documentation/ieee80211/802.11n.html ; Reserve Bank of India offline framework updated 4 Dec 2024 https://m.rbi.org.in/scripts/RTGS_Notification.aspx?Id=12215 ; ECB digital-euro progress-report letter 2 Dec 2026 http://www.ecb.europa.eu/pub/pdf/other/ecb.mepletter261209_Lalucq~43152009db.en.pdf ; Riksbank 1 July 2026 https://www.riksbank.se/en-gb/press-and-published/notices-and-press-releases/press-releases/2026/offline-card-payments--the-options-are-now-expanding ; BCB Pix management report https://www.bcb.gov.br/content/estabilidadefinanceira/pix/relatorio_de_gestao_pix/relatorio_gestao_pix_2026.pdf ; BCB 16 Nov 2026 note (October 2026 cut) via secondary reproduction, primary URL not retrieved: https://www.ipe.jor.br/noticia/18613/economia/pix-celebra-6-anos-como-motor-de-inclusao-e-eficiencia-financeira-em-todo-o-brasil.html ; Sweden cash act detail secondary, no primary URL retrieved. BCB Pix security manual v3.6 is cited in §29.3 from a secondary reproduction and not asserted as current. "LoRa" is a trademarked modulation name used descriptively for precision; no affiliation is claimed. Company names are kept out of prose; URLs may contain them.
+**v0.5–v0.6 sources (accessed 2026-12-17).** RFC 9180 (HPKE) https://www.rfc-editor.org/rfc/rfc9180.txt ; RFC 8439 https://datatracker.ietf.org/doc/rfc8439/history/ ; RFC 4303 anti-replay window https://datatracker.ietf.org/doc/rfc4303/ ; RFC 9591 threshold signatures and RFC 8446 TLS 1.3 (IETF); open-platform keystore (secure hardware usually lacks an independent secure real-time clock; user-authentication enforcement queryable) https://developer.android.com/privacy-and-security/keystore?auto_signin=false ; chip-card transaction date/counter, secondary because the specification is not freely published: https://idnteq.net/tools/emv-tags/9A/ and https://idnteq.net/tools/emv-tags/9F36/ ; Anatel Ato 14448/2017 item 10 in the consolidated text as amended by Ato nº 14158/2025 (v0.6; v0.5 had checked only the 2017 text) https://informacoes.anatel.gov.br/legislacao/atos-de-certificacao-de-produtos/2017/1139-ato-14448 ; airtime formula reproductions https://iotindex.io/en/lorawan-airtime-calculator/ and https://countfolk.com/lorawan-airtime-duty-cycle-calculator/ ; regional parameters RP002-1.0.5 https://read.uberflip.com/i/1540208-rp002-1-0-5-lorawan-regional-parameters/25 ; BLE packet/throughput https://docs.silabs.com/bluetooth/2.13/bluetooth-general-system-and-performance/ ; background scan duty, practitioner report labeled as such https://dev.to/nedmah/your-android-ble-scan-quietly-dies-after-5-minutes-and-you-dont-even-know-it-1l60 ; 802.11n rates https://wireless.docs.kernel.org/en/latest/en/developers/documentation/ieee80211/802.11n.html ; Reserve Bank of India offline framework updated 4 Dec 2024 https://m.rbi.org.in/scripts/RTGS_Notification.aspx?Id=12215 ; ECB digital-euro progress-report letter 2 Dec 2026 http://www.ecb.europa.eu/pub/pdf/other/ecb.mepletter261209_Lalucq~43152009db.en.pdf ; Riksbank 1 July 2026 https://www.riksbank.se/en-gb/press-and-published/notices-and-press-releases/press-releases/2026/offline-card-payments--the-options-are-now-expanding ; BCB Pix management report https://www.bcb.gov.br/content/estabilidadefinanceira/pix/relatorio_de_gestao_pix/relatorio_gestao_pix_2026.pdf ; BCB 16 Nov 2026 note (October 2026 cut) via secondary reproduction, primary URL not retrieved: https://www.ipe.jor.br/noticia/18613/economia/pix-celebra-6-anos-como-motor-de-inclusao-e-eficiencia-financeira-em-todo-o-brasil.html ; Sweden cash act detail secondary, no primary URL retrieved. BCB Pix security manual v3.6 is cited in §29.3 from a secondary reproduction and not asserted as current. "LoRa" is a trademarked modulation name used descriptively for precision; no affiliation is claimed. Company names are kept out of prose; URLs may contain them.
+
+**Withdrawn or corrected in v0.6:** a fixed backbone priced without a
+coverage denominator, and every per-inhabitant figure that let named
+districts read as national coverage (§15.2, §22); a 4-bit type space with
+no room for the beacon, directive, notice, receipt, delta or certificates,
+and three definitions of `flags` (§19.1); "forward at most once" beside a
+retry that needed the opposite (§19.4); an unsigned copy budget stated as
+a bound on attackers (§19.11); a 4,096 counter jump that locked the owner
+out (§19.8); a passive card implied to authenticate terminals (§29.1);
+the 2017 spectrum text cited as if current (§19.6); §27.7's deadline
+without §11.3's credential-expiry bound and its 3× fund scenarios;
+48 SF9 areas, a ~30,800 seen-set, and inherited phrases contradicting
+§11, §19.2, §19.10 and §19.11.
 
 **Withdrawn or corrected in v0.5:** the 276-byte envelope, 288-byte budget and every capacity derived from them; rotating terminal identifiers; per-payer relay quota; SF10 Mode A transport; a single local-mesh latency range; "deferred authorization" as the Swedish mechanism; UPI Lite X secondary figures as current primary fact; Denmark and Norway figures without the local/deferred and guarantee distinctions; Sand Dollar offline as evidenced use; DCash as offline precedent; "Sweden requires zero user action"; census, field test, law or official reply as open slices or gates; seven gateway areas for a city; the 54.7% denominator and unscoped cash superlative in the README; Drex "retail pilot shut down"; Ukraine "offline transaction capacity"; fixed 60/hour LoRa terminal quota; flooding as an acknowledgment fallback; pro-rata haircuts of good-faith merchants; snapshot decay halving transaction caps.
 
@@ -4359,7 +4773,75 @@ of payer institution signatures (§19.2); unqualified "relays are blind"
 (§19.7); "state-unknown rule (§3.7), reconciliation" in the threat table, which contradicted
 §3.7; Sweden described as pre-funded in the v0.3 open items (§22).
 
-## 25. Adversarial pass on v0.5
+## 25. Adversarial pass — what broke v0.5 and v0.6, and what v0.7 still cannot claim
+
+An independent adversarial verification of v0.5 (a reviewer who wrote
+none of it) reproduced its arithmetic and broke its text. The breaks, and
+where each is answered — a list kept in the document because a concept
+that hides its own audit is asking to be trusted instead of checked:
+
+- **Retry strangled by dedup.** §19.11 healed a lost acknowledgment by
+  resending the same bytes; §19.4 forwarded each verified object at most
+  once. Both could not be true. Now the seen-set re-forwards a retry after
+  the policy interval, bounded and quota-counted (§19.4).
+- **Types that did not exist, `flags` defined three times.** The beacon,
+  directive, notice, receipt, delta and two certificates had no type in a
+  full 4-bit space, and queue, profile and mode bits moved between
+  sections. One 6-bit type space, one `flags` definition (§19.1).
+- **A backbone without a denominator.** 20,000 bought points at §18.2's
+  density are ~714–1,250 km² of named districts, and R$ 1.39 per
+  inhabitant was allowed to sound national. It no longer does, and larger
+  purchased coverage is priced per square kilometer (§15.2, §22.5).
+- **An unsigned copy budget stated as a bound; a 4,096 counter jump that
+  locked the owner out; an acknowledgment stealable by re-sealing; a lost
+  manifest with nobody obliged to speak; demotion that would have broken
+  signed bytes; a T1 velocity limit §20.5 proves impossible; a card
+  implied to authenticate terminals; a 2017 radio act cited after its
+  2025 tightening; Mode C deadlines and fund scenarios contradicting
+  §11.** Each is corrected in place (§19.4, §19.6, §19.8, §19.11, §27.2,
+  §27.7, §29.1), with the residual declared where one remains.
+
+That method was then run on v0.6 by a verifier who wrote none of it. It
+reproduced the new arithmetic exactly, confirmed the corrections above in
+the text rather than in any report, and still broke three things, with
+two incomplete procedures behind them:
+
+- **Queue 0 claimable by bits.** Only a payment in queue 0 was declared
+  malformed and no rule derived the queue from type, so signed
+  coordination or a certified relay's beacon could claim the directive
+  queue — exactly the "a queue claim is a claim, never a fact" rule
+  violated by the text that stated it. Now type decides which queues are
+  possible and any other combination is a format error (§19.1, §19.4,
+  §27.2).
+- **`flags` bit 3, signer or subject.** Defined as the signer's profile,
+  used in the terminal certificate as the terminal key's, whose signer is
+  the acquirer. Now certificates name the subject key's profile and every
+  other object the signer's (§19.1).
+- **A transition cause with no field.** §27.6 required the cause in the
+  audit chain; the 126-byte record zeroed `claim_hash` and had nowhere to
+  put it, so Mode C good faith could not be judged as promised. The cause
+  is now encoded in that slot, at no added byte (§19.5, §27.6).
+- **Unauthenticated idempotency, and a deterministic sinkhole.** §19.8
+  returned a decided outcome on the header's `envelope_id` before
+  recomputing it or opening the seal, with no named source for the
+  re-emitted `ack_key`; and the retry's deterministic tie-break could
+  return it to the neighbor that dropped the original, while replay of a
+  genuine retry spending K forwards and terminal quota went undeclared.
+  Duplicates are now authenticated first, the retry excludes the previous
+  neighbor where strict descent allows, and both residuals are declared
+  (§19.4, §19.8, §19.11). The manifest and the emergency notice are
+  declared counted-length exceptions, as §28 already declared its own
+  (§19.1).
+
+v0.7 is that closed list applied, and nothing else: no byte total,
+capacity, cap or price changed. What this pass does **not** do is certify
+the result. The reviewer method that broke v0.5 and then v0.6 — read
+everything, redo the arithmetic, try to break the protocol — has not yet
+been run on v0.7 by anyone independent of its editing, a correction list
+applied by an editor is not a verification, and this document does not
+declare a state of the art for itself, here or anywhere. The objections
+below are v0.5's, kept because they still hold.
+
 
 - **"You have talked yourself out of your own project."** Partly, and on
   purpose. What survives is a narrower claim with a named topology, a
@@ -4397,13 +4879,15 @@ of payer institution signatures (§19.2); unqualified "relays are blind"
 
 - **"Your terminal can still lie."** Yes, within bounds now named: it can
   refuse, delay, seal garbage under a valid header (the institution
-  rejects it — denial, not a different payment), spend its priority
+  rejects it — denial, not a different payment), spend its queue-1
   sub-quota on non-essential baskets, and learn its own customers'
   credential ids. It cannot alter amount or payee, extend expiry, choose
   another recipient key than the payer signed for, replay a counter, or
   forge an acknowledgment anyone else must believe. v0.4 could not say
-  the first list was complete; v0.5 can, because the terminal verifies in
-  clear and every field it could move is payer-signed or hash-bound.
+  the first list was complete; v0.6 can say it only with §19.8's addition —
+  who saw the clear bundle can re-seal it and steal promptness, never
+  money — because the terminal verifies in clear and every field it could
+  move is payer-signed or hash-bound.
 - **"The policy bundle is now the whole system."** More than before: it
   carries every institution's HPKE and acknowledgment keys besides issuer
   and acquirer keys, caps and validity windows. Its size, signing ceremony,
@@ -4441,7 +4925,7 @@ measurements, censuses, laws, pilots and replies from public bodies
 belong to whoever builds, regulates or rejects it, and are declared
 here as post-concept limits so nobody mistakes arithmetic for evidence.
 
-Closed at concept level in v0.5: field-by-field protocol with named
+Closed at concept level in v0.7 (v0.5's list and v0.6's, with their integration defects corrected as §25 records — one type space and one `flags` whose queue is derived from type, retry that survives dedup without returning deterministically to the same sinkhole, the audit record with its transition cause and the gateway certificate field by field, authenticated duplicates, a backbone with a coverage denominator, the spectrum act as amended): field-by-field protocol with named
 suites, domain separation, till handoff, routable acknowledgment,
 certificates, relay procedure, manifest fragmentation (§19.1–§19.7);
 institution verification and counter window, counters for life and the
@@ -4453,8 +4937,7 @@ by field (§28); stolen devices, coercion, attestation and egress (§29);
 complete threat table (§6); capacity and latency re-derived net, with
 the radio's legal shape (§5, §9, §18, §19.6); the world compared by
 parameters with a searched differential and its method (§13); both card
-rivals priced, thesis adjusted again (§22); gateways and fixed backbone
-repriced (§15); rural, accessibility, fake merchant, organized fraud
+rivals priced, thesis adjusted again (§22); gateways repriced and the fixed backbone priced **with its denominator** — named districts bought, enabled nodes unclaimed, larger purchased coverage per square kilometer (§15.2); rural, accessibility, fake merchant, organized fraud
 and fake egress (§21); gateway governance (§23); auditable sources and
 withdrawn claims (§24).
 
@@ -4467,11 +4950,17 @@ rescued slice; the pre-registered exercise is specified, its results
 are not invented. (3) Operator-held costs. (4) Legal form and enactment,
 including the systemic residual §11.1 refuses to allocate by stealth.
 (5) Independent cryptographic, accessibility and red-team review.
-(6) Radio certification, including power spectral density and any
-amendments to the 2017 act after its text. (7) Any response from any
+(6) Radio certification, including power spectral density and whether
+the hybrid reading of the act as amended in 2025 survives a certifier
+(§19.6 prices the full-hopping fallback either way). (7) Any response from any
 public body — none is awaited, none is needed for the concept to be
 read, criticized or adapted. (8) The democratic decision whether the
-insurance premium is worth paying, and for which layers.
+insurance premium is worth paying, for which layers, and **which districts
+are named and how many square kilometers are bought** (§15.2). (9) An
+independent adversarial verification of v0.7 itself: v0.5 and v0.6 each
+had one and each found real breaks (§25); nothing here substitutes for
+running that method again, and this concept does not grade its own
+homework.
 
 ## 27. Mode C, specified: rationing transport, not goods
 
@@ -4564,9 +5053,9 @@ it. Automatic local entry (§27.6) can still happen there; that residual
 is declared in §27.8.
 
 **The relay check v0.4 was missing.** §19.4 verified the terminal
-signature and then honored whatever priority the terminal claimed. A
-non-eligible terminal marking everything priority 0 was bounded only by
-quota. Corrected relay procedure: priority and mode are checked against
+signature and then honored whatever queue the terminal claimed. A
+non-eligible terminal marking everything essential (queue 1) was bounded only by
+quota. Corrected relay procedure: queue and mode are checked against
 the cached terminal certificate — Mode C carriage and the essential
 queue require the eligibility bit in a cached, unrevoked certificate;
 unknown-origin envelopes are never carried as essential and are not
@@ -4575,15 +5064,17 @@ certificate does not say is quota-cut and logged, not believed.
 
 ### 27.2 Queues, quotas and caps
 
-`flags` priority becomes two bits (a format-version change, §19.1;
-reserved bits were required zero, so this is a new version, not a
-reinterpretation):
+The queue is bits 0–1 of §19.1's single `flags` definition — not a second
+definition here, which is what v0.5 accidentally wrote — and it is derived
+from object type first: only the types named in each row can be in that
+queue, and any other combination is a format error, not a claim a relay
+weighs (§19.1, §19.4):
 
 | Queue | Traffic | Rule |
 |---|---|---|
 | 0 | Directives and emergency revocation notices (§27.4–§27.5) | First, always; tiny by construction and quota-capped so "first" cannot become a flood channel |
 | 1 | Mode C / essential payments and their acknowledgments | Fair queue per originating terminal, not first-come: one supermarket must not starve a village store on the same bridge |
-| 2 | Coordination (§27.3) | Below payments. Knowing a shop is open is worth less than paying it |
+| 2 | Coordination and gradient beacons (§27.3, §19.11) | Below payments. Knowing a shop is open is worth less than paying it |
 | 3 | Normal traffic | Carried only with spare capacity; dropped first, and not carried at all in declared Mode C |
 
 Caps and quotas (study values, all policy-bundle parameters inside the
@@ -4599,7 +5090,9 @@ hard ceilings of §28.1):
   is the correct incentive.
 - **Mode B in Mode C:** R$ 50 per transaction and the R$ 200 purse stand
   (§10). The purse is the cap. Per credential per merchant, a velocity
-  limit (H: R$ 100 per 24 h) slows a stolen purse without blocking a
+  limit (H: R$ 100 per 24 h; **T2 only — T1 tokens are unlinkable, §20.5,
+  so no terminal can count one owner's tokens, and aggregate limits are
+  the compensation**) slows a stolen purse without blocking a
   household that shops at the only store in town all week; an episode cap
   per merchant would block exactly that household, and is rejected. A
   clone fork gains nothing at one terminal in any case, because the
@@ -4628,7 +5121,7 @@ hard ceilings of §28.1):
 - **Validity:** Mode C Mode A transport validity may extend to 24 h (H),
   because a narrow bridge queues for hours and an envelope that expires
   in the queue wastes the airtime it already consumed. The price is
-  named: seen-sets grow with validity — at §19.6 planning capacity a gateway holds ~30,800 envelopes over 24 hours (~2.0 MB of seen-set at ~32 bytes per entry, H), and a city egress seeing 12,833/hour holds ~308,000 (~19.7 MB seen, ~12.3 MB reverse state).
+  named: seen-sets grow with validity — at §19.6 planning capacity a gateway holds 30,432 envelopes over 24 hours (1,268 × 24; ~2.0 MB of seen-set with acknowledgments at ~32 bytes per entry, H), and a city egress seeing 12,833/hour holds ~308,000 (~19.7 MB seen, ~12.3 MB reverse state).
   State unknown (§3.7) also lasts longer, which is a merchant-risk cost,
   not a footnote. Checkout decision deadlines do not extend: the
   shopkeeper still cannot wait a day for an acknowledgment.
@@ -4648,15 +5141,18 @@ civil defense alerting and to general-purpose mesh projects (§7); a
 payment scheme that becomes the town crier will be blamed, correctly,
 for every message it carries.
 
-**Coordination object, 105 B**: `version_type` 1, `flags` 1 (signer class,
-queue), `signer_id` 8, `sequence` 4, `region_id` 4, `code` 2,
+**Coordination object, 105 B**: `version_type` 1, `flags` 1 (signer class;
+queue 2 by type, §19.1), `signer_id` 8, `sequence` 4, `region_id` 4, `code` 2,
 `subject_id` 8, `value` 2 (code-defined: estimate class, queue class,
 never money), `issued_at` 4, `expires_at` 4, `policy_id` 2, `ttl` 1
 (mutable, outside the signature, as in §19.2), `signature` 64.
 1+1+8+4+4+2+8+2+4+4+2+1+64 = **105 B** — one LoRa frame at SF7, two
 fragments at SF9 (§19.6 payloads).
 
-Who may sign what, enforced by the relay against cache and bundle, not by
+`signer_id` is one namespace, declared in the bundle: a terminal or
+gateway id (8 B) as cached, or, for operator and civil-defense keys, the
+bundle `key_id` (2 B) zero-extended to 8 bytes, with bits 4–5 of `flags`
+naming the signer class (§19.1) so the two can never be confused. Who may sign what, enforced by the relay against cache and bundle, not by
 politeness: an eligible terminal may assert only its own acceptance
 status; a certified gateway only its own state and egress; the operator
 and civil-defense keys (§27.4) may assert regional codes. A message
@@ -4685,7 +5181,7 @@ mesh, LoRa, physical carriage, or printed optical code on a municipal
 noticeboard — the channel does not matter, because the signature does
 the work.
 
-**Directive object, 107 B**: `version_type` 1, `flags` 1, `key_id` 2,
+**Directive object, 107 B**: `version_type` 1, `flags` 1 (queue 0 by type, §19.1), `key_id` 2,
 `sequence` 4 (monotonic per key), `region_id` 4 (0 = national),
 `institution_id` 4 (0 = all), `action` 1, `param_code` 1, `param_value` 2
 (a percentage or a count, never an amount of money), `issued_at` 4,
@@ -4717,9 +5213,17 @@ Tightening late costs fraud; loosening wrongly costs the fund.
   suspend a purse or move a cap. The operator owns caps, queues and
   settlement (§12), and the key layout says so in cryptography instead of
   in an organigram.
-- **An institution** may suspend its own credentials with its own bundle
-  key, scoped by `institution_id` — the fast answer to one issuer's
-  compromise, short of suspending everyone's purse.
+- **An institution requests; it does not sign.** An institution may
+  request suspension of its own credentials — the fast answer to one
+  issuer's compromise, short of suspending everyone's purse — and a duty
+  key signs the directive, scoped by `institution_id`. **No participant
+  key signs a directive.** The format says so as plainly as the rule:
+  `key_id` is 2 bytes, a bundle directive key (§28.1), and cannot even
+  name a participant's 4-byte key; v0.5's sentence granting institutions
+  a directive signature was unimplementable in its own format, and the
+  request path — authenticated to the operator by the institution's
+  ordinary channel, or pre-delegated triggers where that channel is down
+  (§27.6) — is the honest mechanism.
 
 Threshold signatures use the Ed25519 ciphersuite of RFC 9591 (FROST,
 June 2024, https://www.rfc-editor.org/rfc/rfc9591.txt), whose output is
@@ -4753,7 +5257,7 @@ safe.
 Full revocation snapshots are megabytes (§28.2) and will not cross a
 LoRa bridge in a crisis. The revocations that cannot wait are few and
 named: a compromised gateway, a stolen terminal fleet, a participant
-key. **Notice object: 89 B + entries** — `version_type` 1, `flags` 1,
+key. **Notice object: 89 B + entries** (a declared counted-length exception, §19.1) — `version_type` 1, `flags` 1 (queue 0 by type),
 `key_id` 2, `sequence` 4, `region_id` 4, `entry_class` 1, `count` 1,
 `issued_at` 4, `expires_at` 4, `policy_id` 2, `ttl` 1, `signature` 64
 (= 89 B), plus 8 B per terminal/gateway/key entry or 16 B per credential
@@ -4784,9 +5288,13 @@ directive, or connectivity and acknowledgments stable for 60 minutes
 no local trigger still holding. Flapping between modes at a till — normal
 traffic accepted, then dropped, then accepted — destroys merchant trust
 faster than either mode does. Every transition is written to the audit
-chain with its cause (directive sequence, or trigger values), because
-good faith at clearing is judged by the state the terminal was provably
-in (§11), not by the state the capital believed it was in.
+chain with its cause encoded in the transition record's `claim_hash` slot
+(§19.5: directive key, sequence and action; automatic, pre-delegated,
+stable-exit or directive-expiry values; the Mode C bit naming the state
+after), because good faith at clearing is judged by the state the
+terminal was provably in (§11), not by the state the capital believed it
+was in — and a cause promised in prose with no field to hold it, which is
+what v0.6 wrote, proves nothing (§25).
 
 What the citizen sees is part of the specification, not of a later design
 phase: one plain sentence at the terminal and in the app, in large type
@@ -4796,16 +5304,23 @@ are for machines; a coordination code must never be displayed as a code.
 
 ### 27.7 Settlement of Mode C claims, fraud, and the loss ceiling
 
-Mode C claims settle by §11 unchanged — counter ordering, single honor
-per counter, cap re-check, audit chain — with three amendments that a
-prolonged episode forces:
+Mode C claims settle by §11 unchanged — the total, deterministic fork
+rule and loss order of §11.1–§11.2 (a fork decides who reimburses whom,
+never whether an honest merchant is paid), cap re-check, audit chain —
+with three amendments that a prolonged episode forces:
 
 - **Deadlines run from reconnection and episode end, not from
   acceptance.** §11's 30-day absolute cap, read from acceptance, would
   void honest claims accepted on day one of a forty-day isolation.
   Corrected: presentment within 72 h of the terminal regaining
   connectivity, absolute cap 30 days after the episode is declared ended
-  for that region (study values). The fraud window grows with the
+  for that region, **and never beyond 30 days after the credential's or
+  token's certified expiry (§11.3)** — the third bound v0.5 dropped here,
+  which exists because acceptance dates are terminal-asserted and
+  certificates are not. A forty-day isolation therefore needs credential
+  life that covers it (90-day credentials, §10, usually do; 35-day T1
+  tokens, §20.5, often will not), or the claim dies with the certificate —
+  declared, not discovered at clearing (study values). The fraud window grows with the
   episode; the fund prices episode length, or the scheme admits it is
   insuring only short disasters.
 - **Presentment is queued, not a stampede.** When a region reconnects,
@@ -4824,7 +5339,9 @@ ceiling honestly, with hypotheses labeled: at §21.3's H of R$ 20,000
 guaranteed per merchant per episode, 50 eligible terminals in a
 neighborhood are a theoretical R$ 1.0 million of guaranteed acceptance
 and 2,500 in a 500k city are R$ 50 million — against §11's guarantee
-scenarios of ~R$ 24k and ~R$ 1.08M. Those two numbers are not in
+scenarios of **R$ 8,000 and R$ 360,000 (§11.6** — 40 and 1,800 excess
+full purses; v0.5 cited figures three times §11.6's, corrected). Those
+two pairs of numbers are not in
 contradiction; they measure different things, and the difference is the
 point. The fund is sized for *expected excess from compromised
 credentials* (40 excess purses in the neighborhood scenario), while the
@@ -4880,7 +5397,7 @@ declared, and the reason the root signs almost nothing.
 
 **Parameters, 79 B, fixed layout**: Mode B transaction, purse and default
 target caps (3 B each); Mode C Mode A transaction and daily account caps
-(3+3); per-credential-per-merchant velocity (3); merchant guaranteed
+(3+3); per-credential-per-merchant velocity, T2 only (§20.5) (3); merchant guaranteed
 episode base (4 — a large supermarket's episode limit does not fit in
 3 bytes of centavos, and pretending it does would cap honesty, not
 fraud); snapshot full/half/refuse ages in hours (2+2+2); Mode A and Mode C
@@ -4892,11 +5409,15 @@ unknown-origin, terminal and Mode C terminal quotas per hour (2+2+2);
 coordination quota (1); directive repetition interval (2); seen-set
 retention (2); concurrent fragment objects (1); PIN tries (1); credential
 and certificate life in days (2+2); guarantee-decay percentages (1+1);
-fund aggregate code (1); reserved, required zero (8). No text, no
+fund aggregate code (1); envelope retry interval in seconds and retry
+count K (§19.4) (2+1); manifest retransmission timeout in seconds and
+rounds (§19.6) (2+1); reserved, required zero (2). The 79 bytes do not
+grow: v0.6's retry and manifest rules are paid from v0.5's reserved
+bytes, which is what reserved bytes are for. No text, no
 optional fields, no parameter without a named consumer in this document.
 
 **Participant keys, 52 B each**: `institution_id` 4, `key_id` 4, `role` 1
-(issuer signing, acquirer signing, HPKE recipient, acknowledgment signing, institution suspension), `profile` 1, public key 33 (fixed width; 32-byte keys are
+(issuer signing, acquirer signing, HPKE recipient, acknowledgment signing — no suspension role: no participant key signs a directive, §27.4), `profile` 1, public key 33 (fixed width; 32-byte keys are
 zero-prefixed, because variable width here buys one byte and a parser
 bug), `valid_from` 4, `valid_until` 4, `status` 1. This section is why no
 certificate chain travels per payment (§19.3), and its cost is the one
@@ -5014,7 +5535,9 @@ Distribution and freshness are: the central full snapshot is ~8.4 hours
 of a whole SF7 gateway area's useful capacity and ~38 hours at SF9 (§19.6; SF10 is not Mode A transport at all). **A full snapshot therefore never travels by LoRa
 in a crisis**, and any plan that requires it to is not a plan.
 
-**Delta versus full.** Deltas are additive only: new revocations since a
+**Delta versus full.** The revocation delta is type 22 (§19.1), the
+snapshot header's fields with `base_snapshot_id` naming what it extends.
+Deltas are additive only: new revocations since a
 named `base_snapshot_id`, hash-chained, signed, monotonic. Removals happen
 only when a full snapshot drops expired entries, because an additive-only
 delta cannot be turned into an un-revocation by whoever compromises a
@@ -5085,17 +5608,29 @@ What actually bounds the loss, in order of how much work each item does:
    no limit increase by anyone holding the device. The maximum purse loss
    to a thief or a coercer is the loaded amount — stated at opt-in, like
    cash in a wallet (§15.5), because it is cash in a wallet.
-2. **The purse only pays certified merchant terminals.** Made explicit
-   here, because v0.4 implied it: a Mode B claim is valid only against a
-   terminal-signed invoice from an enrolled terminal (§19.3, §19.5).
-   There is no offline person-to-person transfer and no offline cash-out
-   in this design. A coercer therefore cannot move purse value to his
-   own account or phone; he needs a colluding enrolled merchant, with an
-   acquirer, a turnover baseline and a name (§21.3), to turn a stolen
-   purse into money. That single restriction does more against express
-   kidnapping economics than any PIN policy, and it is also a real loss
-   of usefulness — neighbors cannot pay each other offline — declared
-   as a chosen trade, not an oversight.
+2. **Purse value is redeemable only through an enrolled merchant — and a
+   passive card does not authenticate the terminal.** v0.5 said a claim
+   was "valid only against a terminal-signed invoice from an enrolled
+   terminal", which let the reader believe the applet checks that. It
+   does not, as specified: **a passive card does not verify a terminal
+   certificate in this design; it signs the payee, amount and challenge it
+   is shown**, inside its caps and after its PIN. "Only certified
+   merchants" is enforced at clearing (enrolled payee, audit chain,
+   liability, §11, §19.5), not by the applet. What that still buys, and
+   what it does not: there is no offline person-to-person transfer and no
+   offline cash-out, so a coercer with a reader cannot move purse value to
+   his own account or phone — he still needs an enrolled, named merchant,
+   with an acquirer, a turnover baseline and a name (§21.3), to turn value
+   into money, and a claim naming anyone else is worthless at clearing.
+   But the display the victim sees is the terminal's, a hostile reader can
+   show one amount and present another within the caps, and only the
+   applet's own caps, PIN and balance bound that moment. Terminal
+   authentication inside the applet — certificate verification on a
+   passive card, with its key storage, update and time problems — is the
+   alternative this concept declines and prices as a residual, not a
+   property it claims. The restriction is also a real loss of usefulness —
+   neighbors cannot pay each other offline — declared as a chosen trade,
+   not an oversight.
 3. **Separation of keys.** The purse credential cannot debit the account;
    the Mode A signing credential cannot spend the purse; neither can
    change caps, targets or auto-top-up, which are online acts with the
@@ -5111,7 +5646,7 @@ What actually bounds the loss, in order of how much work each item does:
    never required: fingers and faces fail in rain, age, manual work and
    disaster, and a coerced finger is easier to obtain than a coerced PIN.
 5. **Velocity and revocation.** Per-credential-per-merchant velocity
-   (§27.2), remote revocation effective at the next snapshot or emergency
+   (T2 only, §27.2; T1 has aggregate limits instead, §20.5), remote revocation effective at the next snapshot or emergency
    notice (§28.2), auto-top-up paused on report, and re-provisioning only
    with cooling period (§15.4). Offline, revocation is always late; the
    caps exist because of that sentence.
@@ -5257,14 +5792,14 @@ and its operator's cooperation, can do exactly this much:
 | Attempt | Why it fails, or does not |
 |---|---|
 | Read payer, payee or amount | Inner instruction is HPKE-encrypted to the payer's institution; the gateway holds no key (§19.2) |
-| Alter amount, payee or destination | Terminal signature over header and ciphertext; outer header is the HPKE associated data; payer signature binds the invoice hash (§19.2) |
+| Alter amount, payee or destination | Terminal signature over header and ciphertext; the immutable outer fields of §19.2 step 6 are the HPKE associated data — never the whole header, which holds `ttl` and the signature; payer signature binds the invoice hash (§19.2) |
 | Forge a payment | Needs a payer credential key and a certified terminal key; it has neither |
 | Forge success | Acknowledgments are institution-signed and encrypted to the terminal (§19.3); a gateway can manufacture silence, not settlement |
-| Replay an envelope for a second debit | Idempotency by `envelope_id`; duplicate delivery returns the original outcome (§3.7) |
+| Replay an envelope for a second debit | Settlement idempotency by `(credential_id, counter)`, outcome stored by `(credential_id, counter, core_hash)`; duplicate or re-sealed delivery of the same core returns the original outcome, a different core is a conflict (§3.7, §19.8). `envelope_id` is transport identity only |
 | Resurrect an expired envelope | First presentment after expiry is rejected by the settlement system's trusted time (§3.7) |
-| Mint or alter Mode B claims in transit | Claims are credential-signed, counter-ordered and audit-chained at acceptance (§11, §19.5); the gateway is a courier of signed paper |
+| Mint or alter Mode B claims in transit | Claims are credential-signed and audit-chained at acceptance, and forks are decided by §11.2's total rule at clearing (§11, §19.5); the gateway is a courier of signed paper |
 | Issue directives or un-revoke itself | Directive keys are threshold-held elsewhere (§27.4); notices are additive only (§27.5) |
-| **Drop, delay, reorder or selectively censor** | **It can.** Bounded by many egress points, multi-path carriage, acknowledgment-rate routing-around (§21.5), quotas and audit counters; never eliminated |
+| **Drop, delay, reorder or selectively censor** | **It can.** Bounded by many egress points, sequential retry by another gradient (§19.11), carriage, acknowledgment-rate routing-around (§21.5), quotas and audit counters; never eliminated |
 | **Collect metadata** | **It can**: envelope ids, destination institutions, stable terminal ids, times, queues (§19.7). Minimum retention and privacy-law duties (§23.2) are obligations, not cryptography |
 | **Flood ingress within its credential** | **It can, to its quota**, after which ingress cuts it off and revokes online. The credential's purpose is to make this attributable and finite |
 
