@@ -1,0 +1,11 @@
+[project]
+name = "pix-mesh"
+version = "0.1.0"
+description = "Experimental technical specification for offline BLE/NFC/QR mesh payment flows"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
