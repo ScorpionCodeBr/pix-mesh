@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pix-Mesh — Simulador Offline POS-to-POS &amp; LoRa AU915 Brasil</title>
+  <meta name="description" content="Simulador interativo zero-server de envelopes Pix offline assinados (HMAC-SHA256 via Web Crypto), defesa anti-replay/gasto duplo e link-budget LoRa AU915 (ANATEL Brasil)." />
+  <style>
+    :root { --bg:#0b1017; --card:#141b24; --border:#2b3544; --fg:#e8eef6; --muted:#93a1b5; --accent:#38bdf8; --ok:#34d399; --bad:#f87171; --warn:#fbbf24; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--fg); line-height:1.5; }
+    .wrap { max-width:980px; margin:0 auto; padding:26px 18px 60px; }
+    header { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; border-bottom:1px solid var(--border); padding-bottom:16px; margin-bottom:22px; }
+    h1 { margin:0 0 6px; font-size:1.65rem; }
+    h2 { margin:0 0 12px; font-size:1.1rem; }
+    .sub { color:var(--muted); margin:0; max-width:650px; font-size:0.93rem; }
+    .pill { display:inline-block; padding:5px 11px; border-radius:999px; font-size:0.78rem; font-weight:600; border:1px solid var(--border); color:var(--accent); text-decoration:none; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px; margin-bottom:18px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; }
+    label { display:block; font-size:0.84rem; color:var(--muted); margin:10px 0 4px; }
+    input, select { width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:#0b1017; color:var(--fg); font-size:0.9rem; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+    button { cursor:pointer; padding:9px 14px; border-radius:8px; border:1px solid var(--border); font-weight:600; font-size:0.86rem; background:#1e293b; color:var(--fg); }
+    button.primary { background:var(--accent); color:#04111d; border-color:var(--accent); }
+    button.danger { background:#3b161b; color:var(--bad); border-color:#7f1d1d; }
+    pre { background:#0b1017; border:1px solid var(--border); border-radius:8px; padding:12px; font-size:0.8rem; overflow:auto; max-height:220px; }
+    .log-ok { color:var(--ok); } .log-bad { color:var(--bad); } .log-warn { color:var(--warn); }
+    .kpi-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:10px; }
+    .kpi { background:#0b1017; border:1px solid var(--border); border-radius:8px; padding:10px; }
+    .kpi span { display:block; font-size:0.74rem; color:var(--muted); }
+    .kpi strong { font-size:1.15rem; font-variant-numeric:tabular-nums; }
+    footer { margin-top:28px; padding-top:14px; border-top:1px solid var(--border); font-size:0.8rem; color:var(--muted); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Pix-Mesh — Simulador POS-to-POS Offline &amp; LoRa AU915</h1>
+        <p class="sub">Emita envelopes de pagamento offline assinados com <strong>HMAC-SHA256 (Web Crypto API)</strong>, teste ataques de <strong>gasto duplo / replay</strong> no ledger do lojista e valide o link-budget <strong>LoRa AU915 Brasil (ANATEL 915–928 MHz)</strong>.</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <a class="pill" href="https://github.com/ScorpionCodeBr/pix-mesh" target="_blank" rel="noopener">GitHub Repo</a>
+        <a class="pill" href="https://github.com/ScorpionCodeBr/pix-mesh/blob/main/hardware/POS_LORA_FIELD_KIT.md" target="_blank" rel="noopener">Kit Hardware ESP32</a>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>1. Terminal Pagador (Offline POS)</h2>
+        <label>Pagador (Chave / ID)</label>
+        <input id="payer" value="payer-br-001" />
+        <label>Recebedor (Lojista)</label>
+        <input id="payee" value="padaria-centro-042" />
+        <label>Valor (em centavos inteiros — sem float)</label>
+        <input id="cents" type="number" min="1" step="1" value="1750" />
+        <div class="row">
+          <button class="primary" id="btn-pay">Assinar &amp; Enviar via LoRa</button>
+          <button class="danger" id="btn-replay">Atacar: Replay (Gasto Duplo)</button>
+          <button class="danger" id="btn-tamper">Atacar: Adulterar Valor</button>
+        </div>
+        <label>Último Envelope Gerado (JSON compacto &le; 222 B)</label>
+        <pre id="env-out">Clique em "Assinar &amp; Enviar via LoRa"...</pre>
+      </section>
+
+      <section class="card">
+        <h2>2. Canal Físico LoRa AU915 Brasil (ANATEL)</h2>
+        <label>Distância POS &harr; Lojista: <strong id="lbl-dist">450 m</strong></label>
+        <input id="dist" type="range" min="50" max="5000" step="50" value="450" />
+        <label>Spreading Factor (SF7–SF12)</label>
+        <select id="sf">
+          <option value="7">SF7 (rápido, curto alcance)</option>
+          <option value="9">SF9 (urbano equilibrado)</option>
+          <option value="10" selected>SF10 (padrão Pix-Mesh Brasil)</option>
+          <option value="12">SF12 (longo alcance / alta penetração)</option>
+        </select>
+        <div class="kpi-grid">
+          <div class="kpi"><span>Frequência AU915</span><strong>916.8 MHz</strong></div>
+          <div class="kpi"><span>RSSI Estimado</span><strong id="k-rssi">—</strong></div>
+          <div class="kpi"><span>Margem de Enlace</span><strong id="k-margin">—</strong></div>
+          <div class="kpi"><span>Status do Frame</span><strong id="k-link">—</strong></div>
+        </div>
+        <h2 style="margin-top:16px;">3. Ledger Offline do Lojista</h2>
+        <div class="kpi-grid">
+          <div class="kpi"><span>Saldo Liquidado Offline</span><strong id="k-bal" class="log-ok">R$ 0,00</strong></div>
+          <div class="kpi"><span>Ataques Bloqueados</span><strong id="k-blk" class="log-warn">0</strong></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Log de Verificação Criptográfica do Lojista</h2>
+      <pre id="log">Ledger inicializado. Aguardando envelopes assinados...</pre>
+    </section>
+
+    <footer>
+      <span>Pix-Mesh · Protótipo Educacional &amp; Especificação Aberta · MIT</span>
+      <span>100% local no navegador via SubtleCrypto HMAC-SHA256.</span>
+    </footer>
+  </div>
+
+  <script>
+    const enc = new TextEncoder();
+    const seenNonces = new Set();
+    let balanceCents = 0;
+    let blocked = 0;
+    let lastEnvelope = null;
+
+    async function hmacHex(secret, message) {
+      const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const sig = await crypto.subtle.sign("HMAC", key, enc.encode(message));
+      return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function canonical(e) {
+      return `PIX_MESH_ENV_V1|${e.payer}|${e.payee}|${e.cents}|${e.nonce}|${e.exp}`;
+    }
+
+    function calcLink() {
+      const d = parseFloat(document.getElementById("dist").value);
+      const sf = parseInt(document.getElementById("sf").value, 10);
+      document.getElementById("lbl-dist").textContent = `${d} m`;
+      const txDbm = 14;
+      const fspl = 20 * Math.log10(d / 1000) + 20 * Math.log10(916.8) + 32.44 + 18; // urban clutter
+      const rssi = txDbm - fspl;
+      const sens = { 7: -123, 9: -129, 10: -132, 12: -137 }[sf];
+      const margin = rssi - sens;
+      document.getElementById("k-rssi").textContent = `${rssi.toFixed(1)} dBm`;
+      document.getElementById("k-margin").textContent = `${margin >= 0 ? "+" : ""}${margin.toFixed(1)} dB`;
+      const ok = margin >= 0;
+      const linkEl = document.getElementById("k-link");
+      linkEl.textContent = ok ? "ENTREGUE (1 frame)" : "SEM SINAL";
+      linkEl.className = ok ? "log-ok" : "log-bad";
+      return ok;
+    }
+
+    function appendLog(msg) {
+      const box = document.getElementById("log");
+      box.textContent = `[${new Date().toLocaleTimeString()}] ${msg}\n` + box.textContent;
+    }
+
+    async function verifyAndSettle(env, label) {
+      if (!calcLink()) {
+        blocked++;
+        document.getElementById("k-blk").textContent = String(blocked);
+        appendLog(`FALHA RF (${label}): distância acima da sensibilidade LoRa AU915.`);
+        return;
+      }
+      const expected = await hmacHex("pix-mesh-demo-shared-secret", canonical(env));
+      if (expected !== env.mac) {
+        blocked++;
+        document.getElementById("k-blk").textContent = String(blocked);
+        appendLog(`BLOQUEADO (${label}): assinatura HMAC-SHA256 inválida (adulteração detectada)!`);
+        return;
+      }
+      if (seenNonces.has(env.nonce)) {
+        blocked++;
+        document.getElementById("k-blk").textContent = String(blocked);
+        appendLog(`BLOQUEADO (${label}): nonce ${env.nonce} já liquidado — gasto duplo / replay impedido!`);
+        return;
+      }
+      seenNonces.add(env.nonce);
+      balanceCents += env.cents;
+      document.getElementById("k-bal").textContent = `R$ ${(balanceCents / 100).toFixed(2).replace(".", ",")}`;
+      appendLog(`LIQUIDADO (${label}): +R$ ${(env.cents / 100).toFixed(2)} | nonce=${env.nonce} | ${JSON.stringify(env).length} bytes`);
+    }
+
+    document.getElementById("btn-pay").addEventListener("click", async () => {
+      const env = {
+        payer: document.getElementById("payer").value.trim(),
+        payee: document.getElementById("payee").value.trim(),
+        cents: parseInt(document.getElementById("cents").value, 10) || 100,
+        nonce: crypto.randomUUID().slice(0, 12),
+        exp: Math.floor(Date.now() / 1000) + 3600,
+        mac: ""
+      };
+      env.mac = await hmacHex("pix-mesh-demo-shared-secret", canonical(env));
+      lastEnvelope = env;
+      document.getElementById("env-out").textContent = JSON.stringify(env, null, 2);
+      await verifyAndSettle(env, "Pagamento Legítimo");
+    });
+
+    document.getElementById("btn-replay").addEventListener("click", async () => {
+      if (!lastEnvelope) return appendLog("Envie um pagamento primeiro para testar replay.");
+      await verifyAndSettle({ ...lastEnvelope }, "Ataque de Replay");
+    });
+
+    document.getElementById("btn-tamper").addEventListener("click", async () => {
+      if (!lastEnvelope) return appendLog("Envie um pagamento primeiro para testar adulteração.");
+      await verifyAndSettle({ ...lastEnvelope, cents: lastEnvelope.cents + 50000 }, "Ataque de Adulteração (+R$ 500)");
+    });
+
+    document.getElementById("dist").addEventListener("input", calcLink);
+    document.getElementById("sf").addEventListener("change", calcLink);
+    calcLink();
+  </script>
+</body>
+</html>
