@@ -1,0 +1,61 @@
+name: ESP32-S3 Firmware Build & Virtual AU915 RF Emulation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pix_mesh/**'
+      - 'tests/**'
+      - 'hardware/**'
+      - '.github/workflows/firmware-and-emulation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pix-mesh-firmware-emulation
+  cancel-in-progress: true
+
+jobs:
+  virtual-rf-multiprocess:
+    name: Multi-Process Virtual AU915 RF E2E (Zero Hardware)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run full test suite including 3-process UDP virtual RF E2E
+        run: |
+          python3 -m pip install -q pytest ruff
+          ruff check pix_mesh tests
+          python3 -m pytest -v
+
+  build-esp32-firmware:
+    name: Compile ESP32-S3 POS Firmware (.bin + Wokwi Ready)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile ESP32-S3 Heltec V3 AU915 firmware & validate Wokwi diagram
+        run: |
+          python3 -c "import json; d = json.load(open('hardware/heltec_pos_au915/diagram.json')); assert d['version'] == 1"
+          python3 -m pip install -q platformio
+          pio run -d hardware/heltec_pos_au915
+          mkdir -p dist-firmware
+          cp hardware/heltec_pos_au915/.pio/build/heltec_wifi_lora_32_V3/firmware.bin dist-firmware/pix-mesh-heltec-v3-au915.bin
+          cp hardware/heltec_pos_au915/.pio/build/heltec_wifi_lora_32_V3/bootloader.bin dist-firmware/
+          cp hardware/heltec_pos_au915/.pio/build/heltec_wifi_lora_32_V3/partitions.bin dist-firmware/
+          (cd dist-firmware && sha256sum *.bin > SHA256SUMS.txt)
+          ls -lh dist-firmware/
+      - name: Upload ready-to-emulate / ready-to-flash ESP32-S3 firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: pix-mesh-heltec-v3-au915-firmware
+          path: dist-firmware/*
+          retention-days: 30
