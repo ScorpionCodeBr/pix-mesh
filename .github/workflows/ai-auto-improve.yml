@@ -2,7 +2,7 @@ name: AI Auto-Improve
 
 on:
   schedule:
-    - cron: '0 1 * * 6'
+    - cron: '0 13 * * 6,2'
   workflow_dispatch:
 
 permissions:
@@ -14,6 +14,6 @@ jobs:
     uses: ScorpionCodeBr/ai-auto-improve-hub/.github/workflows/reusable-ai-improve.yml@main
     with:
       test_cmd: 'python3 scripts/check_spec.py SPEC.md'
-      auto_merge: false
+      auto_merge: true
     secrets:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
