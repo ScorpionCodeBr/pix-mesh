@@ -101,3 +101,50 @@ def test_tampering_and_hop_ttl_exhaustion_fail_closed():
     hop2 = env.relay_hop().relay_hop()
     with pytest.raises(EnvelopeError, match="hop limit exhausted"):
         hop2.relay_hop()
+
+
+def test_envelope_creation_boundary_and_type_validation():
+    key = b"test-key"
+    # Self payment
+    with pytest.raises(EnvelopeError, match="self-payment envelopes are invalid"):
+        create_signed_envelope(
+            envelope_id="E1", payer_id="alice", payee_id="alice", amount_cents=100, seq=1, secret_key=key
+        )
+
+    # Empty identifiers
+    with pytest.raises(EnvelopeError, match="identifiers must be non-empty"):
+        create_signed_envelope(
+            envelope_id="", payer_id="alice", payee_id="bob", amount_cents=100, seq=1, secret_key=key
+        )
+
+    # Boolean or non-positive amount_cents
+    with pytest.raises(EnvelopeError, match="amount_cents must be a positive integer"):
+        create_signed_envelope(
+            envelope_id="E2", payer_id="alice", payee_id="bob", amount_cents=True, seq=1, secret_key=key
+        )
+    with pytest.raises(EnvelopeError, match="amount_cents must be a positive integer"):
+        create_signed_envelope(
+            envelope_id="E3", payer_id="alice", payee_id="bob", amount_cents=0, seq=1, secret_key=key
+        )
+
+    # Boolean or non-positive seq
+    with pytest.raises(EnvelopeError, match="seq must be a positive integer"):
+        create_signed_envelope(
+            envelope_id="E4", payer_id="alice", payee_id="bob", amount_cents=100, seq=False, secret_key=key
+        )
+    with pytest.raises(EnvelopeError, match="seq must be a positive integer"):
+        create_signed_envelope(
+            envelope_id="E5", payer_id="alice", payee_id="bob", amount_cents=100, seq=-1, secret_key=key
+        )
+
+    # Invalid max_hops
+    with pytest.raises(EnvelopeError, match="max_hops must be >= 1"):
+        create_signed_envelope(
+            envelope_id="E6", payer_id="alice", payee_id="bob", amount_cents=100, seq=1, secret_key=key, max_hops=0
+        )
+
+    # Invalid ledger balance initialization
+    with pytest.raises(EnvelopeError, match="invalid balance for 'alice'"):
+        OfflineLedger({"alice": -50}, {"alice": key})
+    with pytest.raises(EnvelopeError, match="invalid balance for 'bob'"):
+        OfflineLedger({"bob": True}, {"bob": key})
