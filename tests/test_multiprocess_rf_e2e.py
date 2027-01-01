@@ -97,3 +97,11 @@ def test_oversized_frame_refused_before_tx() -> None:
     )
     with pytest.raises(EnvelopeError, match="LoRa MTU"):
         encode_frame(big)
+
+
+def test_decode_malformed_wire_frame_raises_envelope_error() -> None:
+    from pix_mesh.virtual_rf import decode_frame
+    with pytest.raises(EnvelopeError, match="malformed LoRa frame|exceeds LoRa MTU"):
+        decode_frame(b"not-a-valid-json-payload")
+    with pytest.raises(EnvelopeError, match="exceeds LoRa MTU"):
+        decode_frame(b"x" * 300)
